@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from app.guidelines.chunk import TARGET_MAX, chunk_page, tokens
-from app.guidelines.retrieve import NOT_LOADED, build_query, retrieve
+from app.guidelines.retrieve import FIELD_RE, NOT_LOADED, build_query, field_quote, retrieve
 from app.guidelines.rules import enforce, parse_rules, violations
 from app.pipeline.fixer import attach_citations
 from app.schemas.analysis import FixChange, RuleCitationLLM
@@ -123,17 +123,53 @@ async def _loaded():
     return await retrieve("kitchen", ["title"], [], store=Store())
 
 
-async def test_unknown_citation_is_dropped_and_change_marked():
+async def test_each_field_cites_its_own_section_and_unknown_citations_are_dropped():
     gl = await _loaded()
-    real = sorted(gl.ids)[0]
-    cites = [RuleCitationLLM(change="title", rule_ids=[real, "IN-made-up-99"]),
+    cites = [RuleCitationLLM(change="title", rule_ids=["IN-made-up-99"]),
              RuleCitationLLM(change="bullet:1", rule_ids=["US-nope-01"])]
     out, dropped = attach_citations(_changes(), cites, gl, [])
     by = {c.id: c for c in out}
-    assert by["title"].rule_ids == [real] and by["title"].rule_note is None
-    assert by["bullet:0"].rule_ids == [] and by["bullet:0"].rule_note == "no rule found"
-    assert by["search_terms"].rule_note == "no rule found"
+    assert by["title"].rule_ids and by["title"].rule_quote.startswith("Titles\n- Maximum 200 characters")
+    assert by["bullet:0"].rule_ids and by["bullet:0"].rule_quote.startswith("Bullet points (About this item)")
+    assert "Titles" not in by["bullet:0"].rule_quote  # the bullet change quotes the bullet section, not the title one
+    # no chunk names search terms: no generic chunk is cited
+    assert by["search_terms"].rule_ids == [] and by["search_terms"].rule_note == "no specific rule found"
+    assert by["search_terms"].rule_quote is None
     assert set(dropped) == {"IN-made-up-99", "US-nope-01"}
+    assert {f.field: bool(f.rule_id) for f in gl.fields.values()} == {
+        "title": True, "bullets": True, "description": False, "search_terms": False, "attributes": False}
+
+
+def test_field_quote_prefers_a_section_then_a_labelled_item_then_a_sentence():
+    rx = FIELD_RE["title"]
+    assert field_quote("### Titles\n- Max 200 characters.\n### Images\n- White", rx) == (3, "Titles\n- Max 200 characters.")
+    assert field_quote("1.\nTitle\n200 characters max, capitalize the first letter of every word\n2.", rx) == (
+        2, "Title: 200 characters max, capitalize the first letter of every word")
+    assert field_quote("- Keyword stuffing: overloading titles with keywords.", rx) == (
+        1, "- Keyword stuffing: overloading titles with keywords.")
+    assert field_quote("Fees depend on the category.", rx) is None
+    st = FIELD_RE["search_terms"]  # ads text about "search results" / "keywords" is not a search-terms rule
+    assert field_quote("Ads appear in search results. Find which keywords drive sales.", st) is None
+    assert field_quote("Add backend keywords in Search Terms.", st)[0] == 1
+
+
+async def test_field_pick_prefers_the_stronger_mention_then_in_over_us():
+    rows = [{"id": "US-a-00", "region": "US", "source_key": "a", "source_url": "u", "heading": "h",
+             "body": "### Titles\n- Keep it short.", "fetched_at": "f"},
+            {"id": "IN-b-00", "region": "IN", "source_key": "b", "source_url": "u", "heading": "h",
+             "body": "- Do not stuff titles with keywords.", "fetched_at": "f"},
+            {"id": "IN-c-00", "region": "IN", "source_key": "c", "source_url": "u", "heading": "h",
+             "body": "### Titles\n- Maximum 200 characters.", "fetched_at": "f"}]
+
+    class Store:
+        async def all_chunks(self):
+            return rows
+
+        async def search(self, q, k):
+            return rows[:k]  # US first in rank order
+    gl = await retrieve("kitchen", ["title"], [], store=Store())
+    assert gl.fields["title"].rule_id == "IN-c-00"  # section beats sentence; IN beats a US section of equal strength
+    assert "IN-c-00" in gl.ids  # the cited chunk is in the rules the chip can show
 
 
 async def test_fix_still_works_with_empty_guideline_table():

@@ -288,6 +288,7 @@ export type Before = string | null;
 export type After = string;
 export type RuleIds = string[];
 export type RuleNote = string | null;
+export type RuleQuote = string | null;
 export type Changes = FixChange[];
 export type N = number;
 export type Shortlist1 = number;
@@ -305,6 +306,7 @@ export type Reason3 = string | null;
 export type Error5 = string | null;
 export type Votes = (string | null)[];
 export type ShortlistVotes = number;
+export type StoppedEarly = boolean;
 export type Decisions = RerunDecision[];
 export type HeldOutN = number;
 export type HeldOutFixedPicks = number;
@@ -356,6 +358,10 @@ export type Rule = string;
 export type Action = string;
 export type RuleFixes = RuleFix[];
 export type DroppedCitations = string[];
+export type Field2 = "title" | "bullets" | "description" | "search_terms" | "attributes";
+export type RuleId1 = string | null;
+export type Quote1 = string | null;
+export type FieldRules = FieldRule[];
 export type MissedSearches = number;
 export type MissedMatchedBefore = number;
 export type MissedMatchedAfter = number;
@@ -1051,6 +1057,7 @@ export interface FixChange {
   after: After;
   rule_ids: RuleIds;
   rule_note: RuleNote;
+  rule_quote: RuleQuote;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
@@ -1079,6 +1086,7 @@ export interface RerunDecision {
   error: Error5;
   votes: Votes;
   shortlist_votes: ShortlistVotes;
+  stopped_early: StoppedEarly;
 }
 /**
  * Fixed vs control under the identical test (the headline). Held-out first.
@@ -1127,6 +1135,7 @@ export interface GuidelinesUsed {
   parsed_rules: ParsedRules;
   rule_fixes: RuleFixes;
   dropped_citations: DroppedCitations;
+  field_rules: FieldRules;
 }
 /**
  * One retrieved chunk of a public, official Amazon page (fetched via Scrapingdog).
@@ -1169,6 +1178,17 @@ export interface RuleFix {
   rule_id: RuleId;
   rule: Rule;
   action: Action;
+}
+/**
+ * The guideline chunk cited for one listing field, picked by code (None: no chunk mentions the field).
+ *
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "FieldRule".
+ */
+export interface FieldRule {
+  field: Field2;
+  rule_id: RuleId1;
+  quote: Quote1;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema

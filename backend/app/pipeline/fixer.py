@@ -21,7 +21,7 @@ from app.core.config import get_settings, route_for_buyer_agent
 from app.core.supabase import get_service_client
 from app.guidelines.retrieve import Retrieval, retrieve
 from app.guidelines.rules import enforce, violations
-from app.llm.router import LLMAllFailed, LLMRouter, data_block, get_router
+from app.llm.router import Cooldown, LLMAllFailed, LLMRouter, data_block, get_router
 from app.pipeline import events
 from app.pipeline.scoring import is_spec_key
 from app.schemas.agent import AgentResult, DecideOutput, Persona
@@ -277,6 +277,12 @@ def majority(votes: list[RerunDecision], seller: str) -> tuple[bool, bool, str |
     return picked, short, pick, top3
 
 
+def agreed(votes: list[RerunDecision], seller: str) -> bool:
+    """Every vote answered and they agree on the pick and on whether the seller is shortlisted."""
+    return (bool(votes) and all(v.error is None and v.pick_asin for v in votes)
+            and len({v.pick_asin for v in votes}) == 1 and len({seller in v.top3 for v in votes}) == 1)
+
+
 def headline(fixed: list[RerunDecision], control: list[RerunDecision], held: set[str], votes: int) -> Headline:
     ok_f = [d for d in fixed if d.error is None]
     ok_c = [d for d in control if d.error is None]
@@ -407,29 +413,35 @@ def _change_id(llm_change: str) -> str | None:
     return f"bullet:{int(m.group(1)) - 1}" if m and int(m.group(1)) >= 1 else None
 
 
+def field_of(change_id: str) -> str | None:
+    """FixChange id -> the listing field whose rule it cites."""
+    if change_id in ("title", "search_terms", "description"):
+        return change_id
+    if change_id.startswith("bullet:"):
+        return "bullets"
+    if change_id.startswith("attr:"):
+        return "attributes"
+    return None
+
+
 def attach_citations(changes: list[FixChange], citations: list[RuleCitationLLM], gl: Retrieval,
                      rule_fixes: list[RuleFix]) -> tuple[list[FixChange], list[str]]:
-    """Every change cites retrieved rule IDs or is marked "no rule found". IDs the LLM cited that were not in the
-    retrieved set are dropped (returned for the record). Rules that code enforced on a field are cited too."""
-    valid = gl.ids
-    cited: dict[str, list[str]] = {}
-    dropped: list[str] = []
-    for c in citations:
-        cid = _change_id(c.change)
-        for rid in c.rule_ids:
-            if rid in valid and cid:
-                cited.setdefault(cid, []).append(rid)
-            elif rid not in valid:
-                dropped.append(rid)
+    """Cite per field, chosen by code: a change cites the chunk retrieved for its field (e.g. the "Titles" section for
+    the title) plus any rule code enforced on it; with no chunk naming the field it says "no specific rule found".
+    The LLM's own citations are no longer attached; IDs it cited that were not retrieved are returned for the record."""
+    dropped = [rid for c in citations for rid in c.rule_ids if rid not in gl.ids]
+    enforced: dict[str, list[str]] = {}
     for rf in rule_fixes:
         cid = _change_id(rf.field)
-        if cid and rf.rule_id in valid:
-            cited.setdefault(cid, []).append(rf.rule_id)
+        if cid and rf.rule_id in gl.ids:
+            enforced.setdefault(cid, []).append(rf.rule_id)
     out = []
     for ch in changes:
-        ids = list(dict.fromkeys(cited.get(ch.id, [])))
-        note = None if ids else ("no rule found" if gl.status == "loaded" else "guidelines not loaded")
-        out.append(ch.model_copy(update={"rule_ids": ids, "rule_note": note}))
+        fr = gl.fields.get(field_of(ch.id) or "")
+        ids = list(dict.fromkeys(([fr.rule_id] if fr and fr.rule_id else []) + enforced.get(ch.id, [])))
+        note = None if ids else ("no specific rule found" if gl.status == "loaded" else "guidelines not loaded")
+        out.append(ch.model_copy(update={"rule_ids": ids, "rule_note": note,
+                                         "rule_quote": fr.quote if fr and fr.rule_id else None}))
     if dropped:
         log.info("dropped %d citation(s) of rule IDs that were not retrieved: %s", len(dropped), sorted(set(dropped)))
     return out, list(dict.fromkeys(dropped))
@@ -653,7 +665,8 @@ class FixRun:
         changes = build_changes(seller.title, seller.bullets, fix)
         changes, dropped = attach_citations(changes, cited_by, gl, rule_fixes)
         guidelines = GuidelinesUsed(status=gl.status, note=gl.note, query=gl.query, rules=gl.rules, parsed_rules=gl.parsed,
-                                    rule_fixes=rule_fixes, dropped_citations=dropped)
+                                    rule_fixes=rule_fixes, dropped_citations=dropped,
+                                    field_rules=list(gl.fields.values()))
         await self._save(db, {"fix": fix.model_dump(mode="json"), "changes": [c.model_dump() for c in changes],
                               "yes_no": yes_no, "seller_facts": seller_facts,
                               "guidelines": guidelines.model_dump(mode="json")})
@@ -685,7 +698,7 @@ class FixRun:
             try:
                 d, meta = await self.router.run_structured(route_for_buyer_agent(idx), RERUN_SYSTEM, u, DecideOutput,
                                                            max_output_tokens=3000, temperature=get_settings().agent_temperature,
-                                                           audit_id=self.audit_id, user_id=self.user_id)
+                                                           audit_id=self.audit_id, user_id=self.user_id, cooldown=cool)
             except LLMAllFailed as e:
                 return RerunDecision(persona_id=pid, split=p.split, mode=mode, error=str(e)[:300])
             valid = {c.asin for c in cands}
@@ -699,21 +712,32 @@ class FixRun:
 
         async def decide(pid: str, mode: str) -> RerunDecision:
             _idx, p = pindex[pid]
-            vs = await asyncio.gather(*(decide_once(pid, mode) for _ in range(votes_n)))
+            # ask a bare majority first; if those votes agree on the pick AND on the shortlist, the remaining votes
+            # cannot change either result, so they are not asked (shown as "2 of 2 agreed")
+            need = votes_n // 2 + 1
+            vs = list(await asyncio.gather(*(decide_once(pid, mode) for _ in range(need))))
+            early = votes_n > need and agreed(vs, seller.asin)
+            if not early:
+                vs += await asyncio.gather(*(decide_once(pid, mode) for _ in range(votes_n - need)))
             ok = [v for v in vs if v.error is None]
             if not ok:
                 return RerunDecision(persona_id=pid, split=p.split, mode=mode, error=vs[0].error)
             picked, short, pick, top3 = majority(ok, seller.asin)
             dec = RerunDecision(persona_id=pid, split=p.split, mode=mode, pick_asin=pick, top3=top3, picked_seller=picked,
                                 shortlisted_seller=short, reason=next((v.reason for v in ok if v.pick_asin == pick), ok[0].reason),
-                                votes=[v.pick_asin for v in vs], shortlist_votes=sum(seller.asin in v.top3 for v in ok))
+                                votes=[v.pick_asin for v in vs], shortlist_votes=sum(seller.asin in v.top3 for v in ok),
+                                stopped_early=early)
             if mode == "fixed":
                 yes = sum(v == seller.asin for v in dec.votes)
-                self.ch.publish("rerun_step", {"message": f"{p.name}: {yes} of {len(dec.votes)} votes picked your fixed listing",
+                msg = (f"{p.name}: {len(vs)} of {len(vs)} agreed ({'picked your fixed listing' if dec.picked_seller else 'picked a competitor'}; "
+                       f"vote {votes_n} not needed)" if early else
+                       f"{p.name}: {yes} of {len(dec.votes)} votes picked your fixed listing")
+                self.ch.publish("rerun_step", {"message": msg,
                                                "persona_id": pid, "picked_seller": dec.picked_seller})
             return dec
 
         pids = sorted(results)
+        cool = Cooldown(get_settings().rerun_cooldown_s)  # per fix run; shared by every re-run call below
         decisions = await asyncio.gather(*(decide(pid, m) for pid in pids for m in ("fixed", "control")))
         fixed = [d for d in decisions if d.mode == "fixed"]
         control = [d for d in decisions if d.mode == "control"]

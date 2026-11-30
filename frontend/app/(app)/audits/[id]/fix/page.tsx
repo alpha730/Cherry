@@ -239,7 +239,8 @@ function Votes({ fix, mode, held }: { fix: FixResult; mode: "fixed" | "control";
   return (
     <span className="ml-1 inline-flex gap-1 align-middle">
       {ds.map((d) => {
-        const tip = `${d.persona_id}: ${d.picked_seller ? "picks you" : "picks a competitor"} — votes: ${d.votes.map((v) => v ?? "error").join(", ")}; shortlisted you in ${d.shortlist_votes} of ${d.votes.length}`;
+        const agreed = d.stopped_early ? `${d.votes.length} of ${d.votes.length} agreed, so vote ${d.votes.length + 1} was not needed. ` : "";
+        const tip = `${d.persona_id}: ${d.picked_seller ? "picks you" : "picks a competitor"} — ${agreed}votes: ${d.votes.map((v) => v ?? "error").join(", ")}; shortlisted you in ${d.shortlist_votes} of ${d.votes.length}`;
         return <span key={d.persona_id} title={tip} className={cn("size-2.5 rounded-full", d.error ? "bg-warning" : d.picked_seller ? "bg-success" : "bg-input")} />;
       })}
     </span>
@@ -269,7 +270,7 @@ function Headline({ fix }: { fix: FixResult }) {
             {h.verdict === "fix_better" ? "The rewrite helps." : h.verdict === "fix_worse" ? "The rewrite does worse than your current listing — don't publish it as is." : "No measurable difference from the rewrite."}
           </span>
         </p>
-        <p className="mt-2 text-xs text-muted-foreground">Each buyer decided {h.votes_per_buyer} times between its own top 3 (exactly as fetched) and the listing; ≥2 of {h.votes_per_buyer} votes count. Hover the dots for each buyer&apos;s votes. Held-out buyers were not used to write the fix.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Each buyer decided {h.votes_per_buyer} times between its own top 3 (exactly as fetched) and the listing; ≥2 of {h.votes_per_buyer} votes count. When the first 2 votes agree on the pick and the shortlist, the third is not asked (shown as &ldquo;2 of 2 agreed&rdquo;). Hover the dots for each buyer&apos;s votes. Held-out buyers were not used to write the fix.</p>
       </div>
       <div className="rounded-xl border border-border glass-card p-4 text-sm">
         <p className="text-xs font-medium uppercase tracking-wide text-ink-2">Live → projected (mostly from being seen)</p>

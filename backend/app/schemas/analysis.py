@@ -163,7 +163,8 @@ class FixChange(BaseModel):
     before: str | None = None
     after: str
     rule_ids: list[str] = Field(default_factory=list)  # Amazon guideline chunk IDs this change follows (verified in code)
-    rule_note: str | None = None  # "no rule found" / "guidelines not loaded" when rule_ids is empty
+    rule_note: str | None = None  # "no specific rule found" / "guidelines not loaded" when rule_ids is empty
+    rule_quote: str | None = None  # the part of the cited chunk about this field (e.g. its "Titles" section)
 
 
 class GuidelineRule(BaseModel):
@@ -197,6 +198,13 @@ class RuleFix(BaseModel):
     action: str
 
 
+class FieldRule(BaseModel):
+    """The guideline chunk cited for one listing field, picked by code (None: no chunk mentions the field)."""
+    field: Literal["title", "bullets", "description", "search_terms", "attributes"]
+    rule_id: str | None = None
+    quote: str | None = None
+
+
 class GuidelinesUsed(BaseModel):
     status: Literal["loaded", "not_loaded"]
     note: str | None = None
@@ -205,6 +213,7 @@ class GuidelinesUsed(BaseModel):
     parsed_rules: list[ParsedRule] = Field(default_factory=list)
     rule_fixes: list[RuleFix] = Field(default_factory=list)
     dropped_citations: list[str] = Field(default_factory=list)  # IDs the LLM cited that were not retrieved
+    field_rules: list[FieldRule] = Field(default_factory=list)  # per-field retrieval: the chunk each field cites
 
 
 class RerunDecision(BaseModel):
@@ -219,6 +228,7 @@ class RerunDecision(BaseModel):
     error: str | None = None
     votes: list[str | None] = Field(default_factory=list)  # pick of each vote (majority -> picked_seller)
     shortlist_votes: int = 0  # votes with the seller in the top 3
+    stopped_early: bool = False  # the first votes agreed on the pick and the shortlist, so the rest were not asked
 
 
 class SearchMatch(BaseModel):

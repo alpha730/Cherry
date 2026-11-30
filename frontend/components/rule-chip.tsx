@@ -16,7 +16,7 @@ export function RuleChip({ change, rules }: { change: FixChange; rules: Guidelin
   const cited = (change.rule_ids ?? []).map((id) => rules.find((r) => r.id === id)).filter((r): r is GuidelineRule => !!r);
   if (!cited.length) {
     if (!change.rule_note) return null;
-    return <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground" title="This change does not cite an Amazon rule">{change.rule_note === "no rule found" ? "No rule found" : "Guidelines not loaded"}</span>;
+    return <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground" title="No Amazon guideline page we hold mentions this field">{change.rule_note === "guidelines not loaded" ? "Guidelines not loaded" : "No specific rule found"}</span>;
   }
   const panel = `rules-${change.id}`;
   return (
@@ -29,13 +29,19 @@ export function RuleChip({ change, rules }: { change: FixChange; rules: Guidelin
       {open && (
         <span id={panel} role="dialog" aria-label="Amazon rules this change follows"
               className="glass absolute left-0 top-full z-40 mt-1.5 block w-[min(26rem,80vw)] space-y-3 rounded-xl border border-border p-3 text-left text-xs">
+          {change.rule_quote && (
+            <span className="block rounded-lg border-l-2 border-primary bg-accent/40 px-2.5 py-1.5">
+              <span className="block text-[10px] font-medium uppercase tracking-wide text-primary">The rule for this field</span>
+              <span className="mt-0.5 block whitespace-pre-line text-foreground">{change.rule_quote}</span>
+            </span>
+          )}
           {cited.map((r) => (
             <span key={r.id} className="block">
               <span className="flex items-center justify-between gap-2">
                 <span className="font-medium text-foreground">{r.heading}</span>
                 <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-ink-2">{r.id}</span>
               </span>
-              <span className="mt-1 block max-h-40 overflow-y-auto whitespace-pre-line text-ink-2">{r.body.replace(/^### /gm, "")}</span>
+              <span className="mt-1 block max-h-28 overflow-y-auto whitespace-pre-line text-ink-2">{r.body.replace(/^### /gm, "")}</span>
               {r.us_note && <span className="mt-1 block text-warning">{r.us_note}</span>}
               <span className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
                 <a href={r.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">

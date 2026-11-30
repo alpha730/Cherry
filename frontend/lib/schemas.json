@@ -1010,6 +1010,53 @@
       "title": "EvidenceRow",
       "type": "object"
     },
+    "FieldRule": {
+      "description": "The guideline chunk cited for one listing field, picked by code (None: no chunk mentions the field).",
+      "properties": {
+        "field": {
+          "enum": [
+            "title",
+            "bullets",
+            "description",
+            "search_terms",
+            "attributes"
+          ],
+          "title": "Field",
+          "type": "string"
+        },
+        "rule_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rule Id"
+        },
+        "quote": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Quote"
+        }
+      },
+      "required": [
+        "field",
+        "rule_id",
+        "quote"
+      ],
+      "title": "FieldRule",
+      "type": "object"
+    },
     "FixAccept": {
       "properties": {
         "accepted": {
@@ -1093,6 +1140,18 @@
           ],
           "default": null,
           "title": "Rule Note"
+        },
+        "rule_quote": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rule Quote"
         }
       },
       "required": [
@@ -1101,7 +1160,8 @@
         "before",
         "after",
         "rule_ids",
-        "rule_note"
+        "rule_note",
+        "rule_quote"
       ],
       "title": "FixChange",
       "type": "object"
@@ -1503,6 +1563,13 @@
           },
           "title": "Dropped Citations",
           "type": "array"
+        },
+        "field_rules": {
+          "items": {
+            "$ref": "#/$defs/FieldRule"
+          },
+          "title": "Field Rules",
+          "type": "array"
         }
       },
       "required": [
@@ -1512,7 +1579,8 @@
         "rules",
         "parsed_rules",
         "rule_fixes",
-        "dropped_citations"
+        "dropped_citations",
+        "field_rules"
       ],
       "title": "GuidelinesUsed",
       "type": "object"
@@ -3073,6 +3141,11 @@
           "default": 0,
           "title": "Shortlist Votes",
           "type": "integer"
+        },
+        "stopped_early": {
+          "default": false,
+          "title": "Stopped Early",
+          "type": "boolean"
         }
       },
       "required": [
@@ -3086,7 +3159,8 @@
         "reason",
         "error",
         "votes",
-        "shortlist_votes"
+        "shortlist_votes",
+        "stopped_early"
       ],
       "title": "RerunDecision",
       "type": "object"

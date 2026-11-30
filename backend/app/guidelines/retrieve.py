@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from app.core.config import get_settings
-from app.schemas.analysis import GuidelineRule, ParsedRule
+from app.schemas.analysis import FieldRule, GuidelineRule, ParsedRule
 
 from .rules import parse_rules
 
@@ -31,6 +31,42 @@ def build_query(category: str | None, fields: list[str], reasons: list[str], max
         if w not in STOP and w not in words:
             words.append(w)
     return " | ".join(words[:max_terms])
+
+
+# Per-field retrieval. A field cites a chunk only if the chunk's text names that field; "search terms" needs the words
+# "search terms" or backend/generic keywords (a chunk about ads or keyword-rich titles is not a search-terms rule).
+FIELD_QUERY = {"title": "title | titles", "bullets": "bullet | bullets | points", "description": "description | descriptions",
+               "search_terms": "search | terms | backend | keywords", "attributes": "attribute | attributes"}
+FIELD_RE = {"title": re.compile(r"\btitles?\b", re.I),
+            "bullets": re.compile(r"\bbullet(?:s|\s+points?)?\b", re.I),
+            "description": re.compile(r"\bdescriptions?\b", re.I),
+            "search_terms": re.compile(r"\bsearch\s+terms?\b|\b(?:backend|generic)\s+keywords?\b", re.I),
+            "attributes": re.compile(r"\battributes?\b", re.I)}
+FIELDS = tuple(FIELD_QUERY)
+
+
+def field_quote(body: str, rx: re.Pattern) -> tuple[int, str] | None:
+    """Where a chunk talks about a field, strongest first: 3 = a section headed by it ("### Titles" + its lines),
+    2 = a labelled item ("Title" then "200 characters max, ..."), 1 = a sentence that names it. None: not mentioned."""
+    lines = [ln.strip() for ln in body.splitlines()]
+    for i, ln in enumerate(lines):
+        if ln.startswith("#") and rx.search(ln):
+            sec = [ln.lstrip("# ").strip()]
+            for nxt in lines[i + 1:]:
+                if nxt.startswith("#") or nxt.startswith("**"):
+                    break
+                if nxt:
+                    sec.append(nxt)
+            return 3, "\n".join(sec)[:700]
+    for i, ln in enumerate(lines):
+        if rx.fullmatch(ln):
+            nxt = next((x for x in lines[i + 1:] if x), "")
+            if nxt and not re.fullmatch(r"\d+\.?", nxt):
+                return 2, f"{ln}: {nxt}"[:700]
+    for ln in lines:
+        if rx.search(ln) and not ln.startswith("#"):
+            return 1, ln[:700]
+    return None
 
 
 class GuidelineStore(Protocol):
@@ -57,6 +93,7 @@ class Retrieval:
     rules: list[GuidelineRule] = field(default_factory=list)
     parsed: list[ParsedRule] = field(default_factory=list)
     note: str | None = None
+    fields: dict[str, FieldRule] = field(default_factory=dict)  # field -> the chunk it cites (rule_id None: no rule)
 
     @property
     def ids(self) -> set[str]:
@@ -91,6 +128,27 @@ async def retrieve(category: str | None, fields: list[str], reasons: list[str], 
     for p in parsed:
         if p.chunk_id in by_id and p.chunk_id not in {r.id for r in rules}:
             rules.append(_rule(by_id[p.chunk_id]))
+    fields: dict[str, FieldRule] = {}
+    for f in FIELDS:  # a separate search per field; the best chunk is the one that talks about the field most directly
+        try:
+            hits = await store.search(FIELD_QUERY[f], len(all_rows))
+        except Exception as e:
+            log.warning("guideline search for %s failed (%s)", f, type(e).__name__)
+            hits = []
+        best: tuple[int, int, int, dict, str] | None = None
+        for rank_i, row in enumerate(hits):
+            fq = field_quote(row.get("body") or "", FIELD_RE[f])
+            if fq:  # strength first, then IN over US, then the full-text rank order
+                key = (fq[0], row.get("region") == "IN", -rank_i)
+                if best is None or key > best[:3]:
+                    best = (*key, row, fq[1])
+        if best:
+            row = by_id.get(best[3]["id"], best[3])
+            fields[f] = FieldRule(field=f, rule_id=row["id"], quote=best[4])
+            if row["id"] not in {r.id for r in rules}:
+                rules.append(_rule(row))
+        else:
+            fields[f] = FieldRule(field=f)
     notes = {p.chunk_id: p.us_note for p in parsed if p.us_note}
     rules = [r.model_copy(update={"us_note": notes.get(r.id)}) for r in rules]
-    return Retrieval("loaded", q, rules, parsed)
+    return Retrieval("loaded", q, rules, parsed, fields=fields)

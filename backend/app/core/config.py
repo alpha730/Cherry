@@ -247,6 +247,9 @@ class Settings(BaseSettings):
     agent_shortlist_max: int = 5
     agent_query_max_words: int = 8
     rerun_votes: int = 3  # each re-run decision is asked this many times; majority decides
+    # Within one fix run, a model that answers 503 or 429 is skipped by the re-run calls for this long (as long as
+    # another model in the route is still available).
+    rerun_cooldown_s: float = 60.0
     claim_min_coverage: float = 0.8  # share of a claim's content words that must be in its source quote
     # mention detection (product-level): ASIN/link, or brand + distinctive model words in one sentence.
     # share of distinctive model words present next to the brand:

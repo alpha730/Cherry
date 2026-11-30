@@ -60,6 +60,22 @@ class LLMBudget:
         return self.limit - self.used
 
 
+class Cooldown:
+    """Shared by the calls of ONE run (e.g. a fix's buyer re-runs): a model that answered 503 or 429 is skipped for
+    `seconds`, while another model in the route is still free. Not global, not persisted."""
+
+    def __init__(self, seconds: float, clock: Callable[[], float] = time.monotonic) -> None:
+        self.seconds, self.clock = seconds, clock
+        self.until: dict[tuple[str, str], float] = {}
+        self.skips = 0
+
+    def hit(self, provider: str, model: str) -> None:
+        self.until[(provider, model)] = self.clock() + self.seconds
+
+    def cooling(self, provider: str, model: str) -> bool:
+        return self.until.get((provider, model), 0.0) > self.clock()
+
+
 @dataclass
 class LLMMeta:
     provider: str
@@ -95,7 +111,8 @@ class LLMRouter:
                              max_output_tokens: int = 4000, temperature: float = 0.3,
                              audit_id: str | None = None, user_id: str | None = None,
                              on_switch: OnSwitch | None = None,
-                             budget: LLMBudget | None = None) -> tuple[T, LLMMeta]:
+                             budget: LLMBudget | None = None,
+                             cooldown: "Cooldown | None" = None) -> tuple[T, LLMMeta]:
         messages: Messages = [{"role": "system", "content": f"{system}\n\n{SYSTEM_GUARD}"},
                               {"role": "user", "content": user}]
         failures: list[str] = []
@@ -111,6 +128,10 @@ class LLMRouter:
             for provider, model in targets:
                 if (provider, model) in dead:
                     continue
+                if cooldown and cooldown.cooling(provider, model) and any(
+                        (p, m) not in dead and not cooldown.cooling(p, m) for p, m in targets):
+                    cooldown.skips += 1
+                    continue  # answered 503/429 moments ago in this run; another model is free
                 if prev is not None:
                     reason = failures[-1] if pass_no == 0 or prev != model else f"retry: {failures[-1]}"
                     switches.append({"from": prev, "to": model, "reason": reason})
@@ -131,6 +152,8 @@ class LLMRouter:
                 except InvalidOutput as e:
                     failures.append(f"{model}: invalid output after repair ({e})")
                 except ProviderError as e:
+                    if cooldown and e.status in (429, 503):
+                        cooldown.hit(provider, model)
                     if e.status == 429:
                         daily = await self.registry.on_429(provider, model, e.headers, e.body)
                         # a per-day 429 without a reset hint is not persisted, but it is still out for this call

@@ -116,3 +116,43 @@ def test_ui_never_gets_a_raw_error():
     assert all("exhausted until" not in d.status and "LocalProtocolError" not in d.status for d in details)
     assert public_error("KeyError: 'x'") == (GENERIC_FAILURE, [])
     assert public_error(BUSY_MESSAGE) == (BUSY_MESSAGE, [])
+
+
+def test_votes_stop_early_only_when_pick_and_shortlist_agree():
+    from app.pipeline.fixer import agreed
+    from app.schemas.analysis import RerunDecision
+
+    def v(pick, top3, err=None):
+        return RerunDecision(persona_id="p", split="train", mode="fixed", pick_asin=pick, top3=top3, error=err)
+    assert agreed([v("S", ["S", "A"]), v("S", ["S", "B"])], "S")
+    assert agreed([v("A", ["A", "B"]), v("A", ["A", "C"])], "S")  # both picked a competitor, neither shortlisted S
+    assert not agreed([v("A", ["A", "S"]), v("A", ["A", "B"])], "S")  # same pick, shortlist split: vote 3 decides
+    assert not agreed([v("S", ["S"]), v("A", ["A"])], "S")
+    assert not agreed([v("S", ["S"]), v(None, [], err="LLMAllFailed")], "S")
+
+
+async def test_cooldown_skips_a_model_that_just_returned_503_while_another_is_free(routes, monkeypatch):
+    from app.llm.router import Cooldown
+    monkeypatch.setattr(config.get_settings(), "llm_retry_waits_s", [0.0])
+    now = {"t": 0.0}
+    cool = Cooldown(60, clock=lambda: now["t"])
+    r, calls = router_with({"m-primary": [ProviderError("gemini", "m-primary", "http", 503), '{"ok": true, "word": "x"}'],
+                            "m-backup": ['{"ok": true, "word": "a"}', '{"ok": true, "word": "b"}',
+                                         '{"ok": true, "word": "c"}']})
+    await r.run_structured("job", "s", "u", Out, cooldown=cool)  # primary 503 -> backup answers
+    await r.run_structured("job", "s", "u", Out, cooldown=cool)  # primary cooling: straight to backup
+    assert calls == ["m-primary", "m-backup", "m-backup"] and cool.skips == 1
+    now["t"] = 61.0
+    obj, meta = await r.run_structured("job", "s", "u", Out, cooldown=cool)  # cooldown over: primary again
+    assert meta.model == "m-primary"
+
+
+async def test_cooldown_never_blocks_a_call_when_every_model_is_cooling(routes, monkeypatch):
+    from app.llm.router import Cooldown
+    monkeypatch.setattr(config.get_settings(), "llm_retry_waits_s", [0.0])
+    cool = Cooldown(60, clock=lambda: 0.0)
+    cool.hit("groq", "m-primary")
+    cool.hit("gemini", "m-backup")
+    r, calls = router_with({"m-primary": ['{"ok": true, "word": "x"}'], "m-backup": []})
+    obj, meta = await r.run_structured("job", "s", "u", Out, cooldown=cool)
+    assert meta.model == "m-primary" and cool.skips == 0

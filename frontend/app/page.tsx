@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Instrument_Serif } from "next/font/google";
+import { Fraunces } from "next/font/google";
 import { ArrowRight, Link2 } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme";
@@ -16,7 +16,8 @@ export const metadata = {
   description: "Cherry sends AI buyers to shop your Amazon.in category on live web data, shows why they pass you over, and rewrites your listing.",
 };
 
-const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-instrument-serif", display: "swap" });
+// Display serif: Fraunces (variable weight + optical size), bold for headlines.
+const serif = Fraunces({ subsets: ["latin"], style: ["normal", "italic"], axes: ["opsz"], variable: "--font-display", display: "swap" });
 
 const ex = example;
 const s = ex.score;
@@ -52,7 +53,7 @@ function Stage({ i, eyebrow, title, children, art }: { i: number; eyebrow: strin
         <StageArt stage={i} found={s.discovered_n} score={s.cherry_score} className="mx-auto mb-6 h-auto w-48 text-foreground md:hidden" />
       )}
       <p className="font-heading text-xs font-medium uppercase tracking-[0.18em] text-primary">{String(i + 1).padStart(2, "0")} · {eyebrow}</p>
-      <h2 className="mt-3 font-serif text-[40px] font-normal leading-[1.02] tracking-[-0.01em] md:text-[56px]">{title}</h2>
+      <h2 className="mt-3 font-serif text-[38px] font-bold leading-[1.04] tracking-[-0.025em] md:text-[52px]">{title}</h2>
       <div className="mt-5 max-w-xl text-[16px] leading-relaxed text-ink-2">{children}</div>
     </article>
   );
@@ -79,8 +80,8 @@ export default function Landing() {
           <article data-stage={0} className="flex flex-col justify-center pb-14 pt-10 md:min-h-screen md:py-24">
             <StageArt stage={0} found={s.discovered_n} score={s.cherry_score} className="mx-auto mb-4 h-auto w-40 text-foreground md:hidden" />
             <p className="inline-flex self-start rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground">For Amazon.in sellers</p>
-            <h1 className="mt-5 font-serif text-[48px] font-normal leading-[0.98] tracking-[-0.015em] md:text-[76px]">
-              Will AI shopping agents <em className="text-primary">pick</em> your product?
+            <h1 className="mt-5 font-serif text-[46px] font-extrabold leading-[1] tracking-[-0.035em] md:text-[72px]">
+              Will AI shopping agents <em className="font-black text-primary">pick</em> your product?
             </h1>
             <p className="mt-5 max-w-lg text-[17px] leading-relaxed text-ink-2">
               Cherry sends AI buyers to shop your category on live web data, shows why they pass you over, and rewrites your listing.
@@ -92,14 +93,14 @@ export default function Landing() {
 
             <div id="seed" className="mt-14 scroll-mt-24">
               <p className="font-heading text-xs font-medium uppercase tracking-[0.18em] text-primary">01 · Seed</p>
-              <h2 className="mt-3 font-serif text-[40px] leading-[1.02] md:text-[56px]">A seller plants a question.</h2>
+              <h2 className="mt-3 font-serif text-[38px] font-bold leading-[1.04] tracking-[-0.025em] md:text-[52px]">A seller plants a question.</h2>
               <p className="mt-4 max-w-xl leading-relaxed text-ink-2">The seller pastes one Amazon.in link and asks what every small brand wonders.</p>
               <div className="glass mt-5 max-w-xl rounded-2xl border border-border p-4">
                 <div className="flex items-center gap-2 rounded-lg border border-input bg-background/60 px-3 py-2 font-mono text-[13px] text-ink-2">
                   <Link2 className="size-4 shrink-0 text-muted-foreground" />
                   <span className="truncate">amazon.in/dp/{ex.product.asin}</span>
                 </div>
-                <p className="mt-3 font-serif text-2xl italic leading-snug">&ldquo;Why don&apos;t AI shopping agents pick my product?&rdquo;</p>
+                <p className="mt-3 font-serif text-2xl font-semibold italic leading-snug">&ldquo;Why don&apos;t AI shopping agents pick my product?&rdquo;</p>
                 <p className="mt-3 text-sm text-ink-2">
                   <span className="font-medium text-foreground">{shortTitle}</span> · {inr(ex.product.price)} · {ex.product.rating}★ · {ex.product.image_count} image{ex.product.image_count === 1 ? "" : "s"}
                 </p>
@@ -219,7 +220,7 @@ export default function Landing() {
 
       <section className="mx-auto max-w-6xl px-4 pb-24 pt-10 md:px-8">
         <div className="glass rounded-3xl border border-border px-6 py-12 text-center md:py-16">
-          <h2 className="mx-auto max-w-2xl font-serif text-[40px] leading-[1.02] md:text-[60px]">See what AI buyers see.</h2>
+          <h2 className="mx-auto max-w-2xl font-serif text-[38px] font-bold leading-[1.04] tracking-[-0.025em] md:text-[56px]">See what AI buyers see.</h2>
           <p className="mx-auto mt-4 max-w-md text-ink-2">Paste one Amazon.in link. No Amazon login, no card.</p>
           <div className="mt-8 flex justify-center"><AuthCta className={primaryBtn}>Audit your product <ArrowRight className="size-4" /></AuthCta></div>
         </div>

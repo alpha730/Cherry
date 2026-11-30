@@ -54,7 +54,7 @@ export function CherryStage({ found, score }: { found: number; score: number }) 
       const centres = articles.map((a) => { const r = a.getBoundingClientRect(); return r.top + r.height / 2; });
       const raw = rawStage(centres, window.innerHeight / 2);
       signal.current.raw = raw;
-      signal.current.c = hold(raw, articles.length, 0.34);
+      signal.current.c = hold(raw, articles.length, 0.2);
       const idx = Math.min(articles.length - 1, Math.round(raw));
       setStage((s) => (idx === s ? s : idx));
     };

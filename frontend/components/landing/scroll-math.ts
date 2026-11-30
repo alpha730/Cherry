@@ -25,7 +25,9 @@ export const hold = (t: number, n: number, h: number) => {
   if (n <= 1) return 0;
   const i = Math.min(Math.floor(t), n - 2);
   const half = h / 2;
-  return i + easeInOut(clamp01((t - i - half) / (1 - 2 * half)));
+  // Cherry: smootherstep instead of a cubic ease, so transitions have a gentle, even slope
+  const x = clamp01((t - i - half) / (1 - 2 * half));
+  return i + x * x * x * (x * (x * 6 - 15) + 10);
 };
 
 /** Where the viewport centre sits among the stage centres, as a continuous 0..n-1 (Cherry: per-article, any height). */

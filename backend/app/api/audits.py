@@ -57,8 +57,13 @@ async def rerun_audit(audit_id: str, user: CurrentUser = Depends(current_user)) 
     if is_orphaned(old):
         await recover_audit(audit_id)
         old["status"] = "failed"
+    if old["status"] == "running":
+        raise HTTPException(409, "This audit is still running")
     if old["status"] != "failed":
-        raise HTTPException(409, "Only a failed audit can be run again")
+        failed_agents = (await db.table("agent_runs").select("id").eq("audit_id", audit_id).eq("phase", "before")
+                         .eq("status", "failed").limit(1).execute()).data
+        if not failed_agents:
+            raise HTTPException(409, "Only a failed or partial audit can be run again")
     tp = old.get("tracked_products")
     if not tp:
         raise HTTPException(404, "The product of this audit is no longer tracked")

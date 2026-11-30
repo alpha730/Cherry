@@ -9,6 +9,7 @@ import { Coins, Loader2, WifiOff } from "lucide-react";
 import { AgentCard } from "@/components/agent-card";
 import { ProductCard } from "@/components/product-card";
 import { RunAgain } from "@/components/run-again";
+import { LlmQuota } from "@/components/llm-quota";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuditStream } from "@/lib/use-audit-stream";
@@ -57,6 +58,7 @@ export default function LiveAuditPage() {
             <span className="font-heading font-semibold tabular-nums">{s.credits}</span>
           </div>
           {s.durationS !== null && <p className="text-xs text-muted-foreground">Finished in {s.durationS}s{failed ? ` · ${failed} agent(s) failed` : ""}</p>}
+          <LlmQuota />
           {s.connection === "reconnecting" && (
             <p className="inline-flex items-center gap-1.5 text-xs text-warning"><WifiOff className="size-3.5" /> Connection lost — reconnecting…</p>
           )}

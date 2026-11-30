@@ -1,3 +1,4 @@
+import asyncio
 import pytest
 from pydantic import BaseModel, ConfigDict
 
@@ -32,6 +33,7 @@ def routes(monkeypatch):
     })
     monkeypatch.setattr(s, "llm_premium_targets", ["gemini:m-premium"])
     monkeypatch.setattr(s, "llm_emergency_target", "")
+    monkeypatch.setattr(s, "llm_retry_waits_s", [])  # single pass unless a test asks for retries
     monkeypatch.setattr(s, "groq_limits", {"m-primary": ModelLimits(rpm=100, tpm=100_000, rpd=100)})
     monkeypatch.setattr(s, "gemini_limits", {"m-backup": ModelLimits(rpm=100, tpm=100_000, rpd=100),
                                              "m-premium": ModelLimits(rpm=100, tpm=100_000, rpd=100)})
@@ -167,3 +169,30 @@ async def test_budget_excludes_limiter_queue_time(routes, monkeypatch):
     b.used = 0.25
     with pytest.raises(LLMBudgetExceeded):
         await r.run_structured("job", "s", "u", Out, budget=b)
+
+
+async def test_brief_failures_walk_the_chain_again(routes, monkeypatch):
+    monkeypatch.setattr(config.get_settings(), "llm_retry_waits_s", [0.0, 0.0])
+    r, calls = router_with({"m-primary": [ProviderError("groq", "m-primary", "http", 503),
+                                          ProviderError("groq", "m-primary", "http", 503)],
+                            "m-backup": [ProviderError("gemini", "m-backup", "http", 429, body="per minute"),
+                                         '{"ok": true, "word": "hi"}']})
+    obj, meta = await r.run_structured("job", "s", "u", Out)
+    assert meta.model == "m-backup" and calls == ["m-primary", "m-backup", "m-primary", "m-backup"]
+
+
+async def test_daily_exhausted_models_are_skipped_on_later_passes(routes, monkeypatch):
+    monkeypatch.setattr(config.get_settings(), "llm_retry_waits_s", [0.0, 0.0])
+    r, calls = router_with({"m-primary": [ProviderError("groq", "m-primary", "http", 429, body="tokens per day (TPD)")],
+                            "m-backup": [ProviderError("gemini", "m-backup", "http", 503), '{"ok": true, "word": "hi"}']})
+    obj, meta = await r.run_structured("job", "s", "u", Out)
+    assert meta.model == "m-backup" and calls == ["m-primary", "m-backup", "m-backup"]
+
+
+async def test_fails_fast_when_every_model_is_out_for_the_day(routes, monkeypatch):
+    monkeypatch.setattr(config.get_settings(), "llm_retry_waits_s", [60.0])  # would hang if it waited
+    r, calls = router_with({"m-primary": [ProviderError("groq", "m-primary", "http", 429, body="requests per day")],
+                            "m-backup": [ProviderError("gemini", "m-backup", "http", 429, body="per day")]})
+    with pytest.raises(LLMAllFailed):
+        await asyncio.wait_for(r.run_structured("job", "s", "u", Out), timeout=5)
+    assert calls == ["m-primary", "m-backup"]

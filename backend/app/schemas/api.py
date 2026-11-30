@@ -160,6 +160,20 @@ class UsageOut(BaseModel):
     resets_on: str
 
 
+class ModelQuota(BaseModel):
+    provider: str
+    model: str
+    rpd: int | None
+    used_today: int  # requests sent since the provider's daily reset (Groq/OpenRouter: last 24 h)
+    left: int | None
+    exhausted_until: datetime | None
+
+
+class QuotaOut(BaseModel):
+    models: list[ModelQuota]
+    as_of: datetime
+
+
 class ProductSummary(BaseModel):
     tracked_product_id: str
     latest_score: float | None = None

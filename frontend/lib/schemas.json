@@ -3,6 +3,12 @@
   "title": "CherrySchemas",
   "type": "object",
   "properties": {
+    "QuotaOut": {
+      "$ref": "#/$defs/QuotaOut"
+    },
+    "ModelQuota": {
+      "$ref": "#/$defs/ModelQuota"
+    },
     "ProductSnapshot": {
       "$ref": "#/$defs/ProductSnapshot"
     },
@@ -1754,6 +1760,66 @@
       "title": "MarketContext",
       "type": "object"
     },
+    "ModelQuota": {
+      "properties": {
+        "provider": {
+          "title": "Provider",
+          "type": "string"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "rpd": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rpd"
+        },
+        "used_today": {
+          "title": "Used Today",
+          "type": "integer"
+        },
+        "left": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Left"
+        },
+        "exhausted_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exhausted Until"
+        }
+      },
+      "required": [
+        "provider",
+        "model",
+        "rpd",
+        "used_today",
+        "left",
+        "exhausted_until"
+      ],
+      "title": "ModelQuota",
+      "type": "object"
+    },
     "Persona": {
       "properties": {
         "persona_id": {
@@ -2376,6 +2442,28 @@
         "head_to_head_pick"
       ],
       "title": "QueryOutcome",
+      "type": "object"
+    },
+    "QuotaOut": {
+      "properties": {
+        "models": {
+          "items": {
+            "$ref": "#/$defs/ModelQuota"
+          },
+          "title": "Models",
+          "type": "array"
+        },
+        "as_of": {
+          "format": "date-time",
+          "title": "As Of",
+          "type": "string"
+        }
+      },
+      "required": [
+        "models",
+        "as_of"
+      ],
+      "title": "QuotaOut",
       "type": "object"
     },
     "RatingBucket": {

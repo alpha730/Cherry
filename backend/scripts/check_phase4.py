@@ -62,12 +62,12 @@ def mask_email(e: str) -> str:
 
 
 # ------------------------------------------------------------------------------------------- API
-async def api_checks(backend: str, asin: str, alert_email: str) -> None:
+async def api_checks(backend: str, asin: str, alert_email: str, alert_only: bool = False) -> None:
     s = get_settings()
     db = await get_service_client()
     _, _, token = await sign_in(EVAL_EMAIL)
     H = {"Authorization": f"Bearer {token}"}
-    async with httpx.AsyncClient(base_url=backend, timeout=180) as h:
+    async with httpx.AsyncClient(base_url=backend, timeout=900) as h:  # run-now waits for the whole check
         tp = next((p for p in (await h.get("/products", headers=H)).json() if p["asin"] == asin), None)
         if not tp:
             rec("Watchdog run-now", False, f"{asin} is not tracked by the eval user")
@@ -75,11 +75,15 @@ async def api_checks(backend: str, asin: str, alert_email: str) -> None:
         pid = tp["id"]
         email = alert_email  # given by the user (their Resend account email); never invented
         print("   alert email:", mask_email(email))
-        cap = 300  # two daily checks today on a product that already had a full audit today
+        cap = 400  # test-only cap (several checks ran today on this product); restored to 120 after
+        # ONE email per test run, globally: run-now executes in the server process, so it runs with NO alert
+        # email (its alerts are recorded as skipped); only the in-process check below may send, once.
         w = await h.post(f"/products/{pid}/watch", headers=H,
-                         json={"enabled": True, "cadence": "daily", "alert_email": email, "daily_credit_cap": cap})
+                         json={"enabled": True, "cadence": "daily", "alert_email": None, "daily_credit_cap": cap})
         print("   watch:", w.status_code, {k: v for k, v in w.json().items() if k != "alert_email"})
         before = (await h.get(f"/products/{pid}/history", headers=H)).json()["points"]
+        if alert_only:
+            return await _alert_and_usage(h, H, db, s, pid, email, cap, asin, usage=False)
         r = await h.post(f"/products/{pid}/watch/run-now", headers=H)
         print("   run-now:", r.status_code, r.text[:200])
         t0, new = time.time(), None
@@ -96,7 +100,14 @@ async def api_checks(backend: str, asin: str, alert_email: str) -> None:
             new and new["kind"] == "watchdog_daily" and fresh and new["credits_used"] > 0,
             f"points {len(before)} -> {len(before) + bool(new)}; new={new}; calls={calls}; last_status={job.get('last_status')}")
 
+        return await _alert_and_usage(h, H, db, s, pid, email, cap, asin, usage=True)
+
+
+async def _alert_and_usage(h, H, db, s, pid, email, cap, asin, usage: bool) -> None:
+    if True:
         # ---- alert with a lowered threshold (in-process, same code path the scheduler uses)
+        await h.post(f"/products/{pid}/watch", headers=H,
+                     json={"enabled": True, "cadence": "daily", "alert_email": email, "daily_credit_cap": cap})
         from app.jobs import watchdog
         s.alert_score_points = 0.0
         # exactly ONE real email in this test: the first alert is sent, any further ones are recorded as skipped
@@ -131,6 +142,8 @@ async def api_checks(backend: str, asin: str, alert_email: str) -> None:
         await h.post(f"/products/{pid}/watch", headers=H,
                     json={"enabled": True, "cadence": "daily", "alert_email": email, "daily_credit_cap": 120})
 
+        if not usage:
+            return
         # ---- usage limit with a throwaway user
         e2e = f"e2e-test-{secrets.token_hex(4)}@example.com"
         uid, _, tok = await sign_in(e2e, create=True)
@@ -275,13 +288,16 @@ async def main() -> None:
     ap.add_argument("--asin", required=True)
     ap.add_argument("--backend", default="http://localhost:8000")
     ap.add_argument("--frontend", default="http://localhost:3000")
-    ap.add_argument("--only", choices=["api", "ui", "eval"])
-    ap.add_argument("--alert-email", default="", help="recipient for the ONE test alert (ask the user; never invent one)")
+    ap.add_argument("--only", choices=["api", "alert", "ui", "eval"])
+    ap.add_argument("--alert-email", default=get_settings().alert_test_email,
+                    help="recipient for the ONE test alert (default ALERT_TEST_EMAIL; ask the user, never invent one)")
     a = ap.parse_args()
     if a.only in (None, "api"):
-        if not a.alert_email:
-            raise SystemExit("--alert-email is required for the API checks (ask the user for it)")
+        if not a.alert_email:  # noqa: SIM102
+            raise SystemExit("set ALERT_TEST_EMAIL in .env or pass --alert-email (ask the user for it)")
         await api_checks(a.backend, a.asin, a.alert_email)
+    if a.only == "alert":
+        await api_checks(a.backend, a.asin, a.alert_email, alert_only=True)
     if a.only in (None, "eval"):
         eval_check()
     if a.only in (None, "ui"):

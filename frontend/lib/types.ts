@@ -1,6 +1,8 @@
 // Re-exports of the generated contract (backend/scripts/export_schemas.py). No hand-written duplicates.
 export type {
   AgentResult,
+  ModelQuota,
+  QuotaOut,
   AuditResults,
   FixMarker,
   HistoryOut,

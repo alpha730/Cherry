@@ -16,7 +16,8 @@ from typing import Protocol, TypeVar
 import httpx
 from pydantic import BaseModel, ValidationError
 
-from app.core.config import route_targets
+from app.core.config import get_settings, route_targets
+from app.llm.ratelimit import _DAILY_MARKERS
 from app.core.redact import redact
 from app.llm.providers import CALLERS, Completion, Messages, ProviderError
 from app.llm.ratelimit import DailyLimitReached, LimiterRegistry, RateLimitConfigError, SupabaseQuotaStore, estimate_tokens
@@ -100,33 +101,58 @@ class LLMRouter:
         failures: list[str] = []
         switches: list[dict] = []
         prev: str | None = None
-        for provider, model in route_targets(job):
-            if prev is not None:
-                switches.append({"from": prev, "to": model, "reason": failures[-1]})
-                if on_switch:
-                    await on_switch(prev, model, failures[-1])
-            prev = model
-            try:
-                obj, comp, ms = await self._attempt_with_repair(job, provider, model, messages, schema,
-                                                                max_output_tokens, temperature, audit_id, user_id,
-                                                                budget)
-                return obj, LLMMeta(provider, model, ms, comp.tokens_in, comp.tokens_out, switches)
-            except DailyLimitReached as e:
-                failures.append(f"{model}: daily limit reached ({e})")
-            except RateLimitConfigError as e:
-                failures.append(f"{model}: {e}")
-            except InvalidOutput as e:
-                failures.append(f"{model}: invalid output after repair ({e})")
-            except ProviderError as e:
-                if e.status == 429:
-                    daily = await self.registry.on_429(provider, model, e.headers, e.body)
-                    failures.append(f"{model}: {'daily limit (429)' if daily else 'rate limited (429)'}")
-                elif e.status is not None and e.status >= 500:
-                    failures.append(f"{model}: provider unavailable (HTTP {e.status})")
-                elif e.kind == "timeout":
-                    failures.append(f"{model}: timeout")
-                else:
-                    failures.append(f"{model}: {e.kind}" + (f" HTTP {e.status}" if e.status else ""))
+        targets = route_targets(job)
+        dead: set[tuple[str, str]] = set()  # out for this call: daily-exhausted, not configured, or a hard 4xx
+        waits = list(get_settings().llm_retry_waits_s)
+        # Walk the whole chain; brief failures (503, per-minute 429, timeout, invalid JSON) keep a model in play
+        # and the chain is walked again after a short wait. The call fails only when every model is out
+        # for the day (or unusable), or after the last pass.
+        for pass_no in range(len(waits) + 1):
+            for provider, model in targets:
+                if (provider, model) in dead:
+                    continue
+                if prev is not None:
+                    reason = failures[-1] if pass_no == 0 or prev != model else f"retry: {failures[-1]}"
+                    switches.append({"from": prev, "to": model, "reason": reason})
+                    if on_switch:
+                        await on_switch(prev, model, reason)
+                prev = model
+                try:
+                    obj, comp, ms = await self._attempt_with_repair(job, provider, model, messages, schema,
+                                                                    max_output_tokens, temperature, audit_id, user_id,
+                                                                    budget)
+                    return obj, LLMMeta(provider, model, ms, comp.tokens_in, comp.tokens_out, switches)
+                except DailyLimitReached as e:
+                    dead.add((provider, model))
+                    failures.append(f"{model}: daily limit reached ({e})")
+                except RateLimitConfigError as e:
+                    dead.add((provider, model))
+                    failures.append(f"{model}: {e}")
+                except InvalidOutput as e:
+                    failures.append(f"{model}: invalid output after repair ({e})")
+                except ProviderError as e:
+                    if e.status == 429:
+                        daily = await self.registry.on_429(provider, model, e.headers, e.body)
+                        # a per-day 429 without a reset hint is not persisted, but it is still out for this call
+                        daily = daily or any(m in (e.body or "").lower() for m in _DAILY_MARKERS)
+                        if daily:
+                            dead.add((provider, model))
+                        failures.append(f"{model}: {'daily limit (429)' if daily else 'rate limited (429)'}")
+                    elif e.status is not None and e.status >= 500:
+                        failures.append(f"{model}: provider unavailable (HTTP {e.status})")
+                    elif e.kind == "timeout":
+                        failures.append(f"{model}: timeout")
+                    else:
+                        dead.add((provider, model))  # 400/401/404: retrying the same request will not help
+                        failures.append(f"{model}: {e.kind}" + (f" HTTP {e.status}" if e.status else ""))
+            if len(dead) == len(targets) or pass_no == len(waits):
+                break
+            wait = waits[pass_no]
+            log.info("llm %s: every model failed briefly; pass %d in %.0fs", job, pass_no + 2, wait)
+            if on_switch:
+                await on_switch(prev or "", prev or "", f"all models busy; trying the chain again in {wait:.0f}s "
+                                                        f"(pass {pass_no + 2} of {len(waits) + 1})")
+            await asyncio.sleep(wait)  # waiting is never charged to an agent's LLM-time budget
         raise LLMAllFailed(job, failures)
 
     async def _attempt_with_repair(self, job, provider, model, messages, schema, max_tokens, temperature,

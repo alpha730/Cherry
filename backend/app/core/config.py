@@ -83,18 +83,24 @@ class Settings(BaseSettings):
     # Chains: Flash Lite <-> Gemma <-> Groq; full-Flash jobs fall back to Flash Lite.
     llm_routes: dict[str, list[str]] = Field(
         default_factory=lambda: {
+            # Fallback order (user decision): Gemma 4 31B (14.4K RPD) first, then Flash Lite, then Groq; the
+            # emergency OpenRouter :free target is appended last to every route.
             **{f"buyer_agent_{i}": ["gemini:gemini-3.5-flash-lite", "gemini:gemini-3.1-flash-lite",
-                                    "gemini:gemma-4-31b-it", "groq:openai/gpt-oss-120b"] for i in (1, 2, 3)},
-            **{f"buyer_agent_{i}": ["gemini:gemini-3.1-flash-lite", "gemini:gemini-3.5-flash-lite",
-                                    "gemini:gemma-4-31b-it", "groq:openai/gpt-oss-120b"] for i in (4, 5, 6)},
+                                    "gemini:gemma-4-31b-it", "groq:openai/gpt-oss-120b"] for i in (1, 2)},
+            "buyer_agent_3": ["gemini:gemini-3.5-flash-lite", "gemini:gemma-4-31b-it",
+                              "gemini:gemini-3.1-flash-lite", "groq:openai/gpt-oss-120b"],
+            "buyer_agent_4": ["gemini:gemini-3.1-flash-lite", "gemini:gemma-4-31b-it",
+                              "gemini:gemini-3.5-flash-lite", "groq:openai/gpt-oss-120b"],
+            **{f"buyer_agent_{i}": ["gemini:gemini-3.1-flash-lite", "gemini:gemma-4-31b-it",
+                                    "gemini:gemini-3.5-flash-lite", "groq:openai/gpt-oss-120b"] for i in (5, 6)},
             "buyer_agent_7": ["groq:openai/gpt-oss-120b", "gemini:gemma-4-31b-it",
-                              "gemini:gemini-3.5-flash-lite", "gemini:gemini-3.1-flash-lite"],
+                              "gemini:gemini-3.1-flash-lite", "gemini:gemini-3.5-flash-lite"],
             "buyer_agent_8": ["groq:qwen/qwen3.8-27b", "gemini:gemma-4-31b-it",
                               "gemini:gemini-3.1-flash-lite", "gemini:gemini-3.5-flash-lite"],
             "category": ["gemini:gemini-3.5-flash-lite", "gemini:gemini-3.1-flash-lite",
                          "gemini:gemma-4-31b-it", "groq:openai/gpt-oss-120b"],
-            "persona": ["gemini:gemini-3.6-flash", "gemini:gemini-3.5-flash-lite",
-                        "gemini:gemini-3.1-flash-lite", "gemini:gemma-4-31b-it"],
+            "persona": ["gemini:gemini-3.6-flash", "gemini:gemma-4-31b-it", "gemini:gemini-3.1-flash-lite",
+                        "gemini:gemini-3.5-flash-lite", "groq:openai/gpt-oss-120b"],
             "verdict": ["gemini:gemini-3.8-flash", "gemini:gemini-3.5-flash-lite",
                         "gemini:gemini-3.1-flash-lite", "gemini:gemma-4-31b-it"],
             "fixer": ["gemini:gemini-4-hydrogen", "gemini:gemini-3.1-flash-lite",
@@ -108,6 +114,9 @@ class Settings(BaseSettings):
 
     # Emergency-only last fallback appended to EVERY route (free model; hard ':free' guard in providers.py).
     llm_emergency_target: str = "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free"
+    # When every model in a route fails only briefly (503, per-minute 429, timeout), walk the chain again
+    # after these waits. Models out for the day are skipped; waiting is not charged to agent budgets.
+    llm_retry_waits_s: list[float] = Field(default_factory=lambda: [15.0, 45.0, 90.0])
     # Full-Flash models with a tiny free daily quota (20 RPD). DEV_MODE strips them from every
     # route so testing never burns that quota; the remaining chain (Flash Lite/Gemma/Groq) is used.
     llm_premium_targets: list[str] = Field(
@@ -155,7 +164,7 @@ class Settings(BaseSettings):
     market_band_high: float = 3.0
     agent_inspect_max: int = 3  # Amazon Product fetched only for the top N ranked shortlisted ASINs
     agent_temperature: float = 0.3
-    agent_timeout_s: float = 60.0  # per-agent LLM time only; Scrapingdog wait/request time is not counted
+    agent_timeout_s: float = 240.0  # per-agent LLM time only (slow free fallbacks need room); Scrapingdog wait/request time is not counted
 
     # --- Plan limits / usage (Phase 4) ---
     free_audits_per_month: int = 5  # manual audits per user per calendar month on the free plan
@@ -170,6 +179,8 @@ class Settings(BaseSettings):
     resend_from: str = "Cherry <onboarding@resend.dev>"
     # Shared secret for POST /internal/watchdog (GitHub Actions cron). Empty = endpoint disabled.
     watchdog_token: str = ""
+    # Recipient of the ONE test alert in scripts/check_phase4.py (must be the Resend account's own address).
+    alert_test_email: str = ""
 
     # --- Cherry Score weights (context section 9) ---
     weight_discovery: float = 0.15

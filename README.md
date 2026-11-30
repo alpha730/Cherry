@@ -77,12 +77,20 @@ Each job has an ordered route of free models (see `llm_routes` in `backend/app/c
 
 | Job | First choice | Fallbacks |
 |---|---|---|
-| Buyer agents 1–3 | Gemini 3.5 Flash Lite | Gemini 3.1 Flash Lite → Gemma 4 31B → Groq gpt-oss-120b |
-| Buyer agents 4–6 | Gemini 3.1 Flash Lite | Gemini 3.5 Flash Lite → Gemma 4 31B → Groq gpt-oss-120b |
-| Buyer agent 7 | Groq gpt-oss-120b | Gemma 4 31B → Gemini Flash Lite |
-| Buyer agent 8 | Groq Qwen 3.8 27B | Gemma 4 31B → Gemini Flash Lite |
-| Personas / verdict / fixer | Gemini 3.6 Flash / 3.8 Flash / 4 Hydrogen | Gemini Flash Lite → Gemma 4 31B |
+| Buyer agents 1–2 | Gemini 3.5 Flash Lite | Gemini 3.1 Flash Lite → Gemma 4 31B → Groq gpt-oss-120b |
+| Buyer agent 3 | Gemini 3.5 Flash Lite | Gemma 4 31B → Gemini 3.1 Flash Lite → Groq gpt-oss-120b |
+| Buyer agents 4–6 | Gemini 3.1 Flash Lite | Gemma 4 31B → Gemini 3.5 Flash Lite → Groq gpt-oss-120b |
+| Buyer agent 7 | Groq gpt-oss-120b | Gemma 4 31B → Gemini 3.1 / 3.5 Flash Lite |
+| Buyer agent 8 | Groq Qwen 3.8 27B | Gemma 4 31B → Gemini 3.1 / 3.5 Flash Lite |
+| Personas | Gemini 3.6 Flash | Gemma 4 31B → Gemini 3.1 / 3.5 Flash Lite → Groq gpt-oss-120b |
+| Verdict / fixer | Gemini 3.8 Flash / 4 Hydrogen | Gemini Flash Lite → Gemma 4 31B |
 | Claim verifier, mention check | Groq gpt-oss-120b | Gemma 4 31B → Gemini 3.5 Flash Lite |
+
+Gemma 4 31B (Gemini API: 30 RPM, 16K TPM, 14.4K requests per day) is the main fallback because its daily quota is
+the largest; the biggest buyer-agent request measured so far is about 6.5K tokens, well inside its 16K TPM. When every
+model in a chain fails only briefly (HTTP 503, a per-minute 429, a timeout), the router waits (15 s, 45 s, 90 s) and
+walks the chain again; models that are out for the day are skipped. A call fails only when every model is out for
+the day or the last pass fails. The live audit screen shows each switch and a "quota today" line (requests left per model).
 
 Every route ends with one emergency target, an OpenRouter `:free` model; `providers.py` refuses any OpenRouter model
 that does not end in `:free`. Per-model token buckets enforce each provider's free RPM/TPM/RPD; daily exhaustion is

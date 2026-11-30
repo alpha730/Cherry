@@ -17,10 +17,13 @@ FULL = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b", "gemini
 
 def test_fix_routes_use_every_free_model_even_in_dev_mode(monkeypatch):
     monkeypatch.setattr(config.get_settings(), "dev_mode", True)
-    for job in ("fixer", "claim_verifier", "mention_check"):
+    fixer = ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemma-4-31b-it", "gemini-3.6-flash",
+             "gemini-3.8-flash", "gemini-4-hydrogen", "openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"]
+    for job, want in (("fixer", fixer), ("claim_verifier", FULL), ("mention_check", FULL)):
         models = [m for _, m in route_targets(job)]
-        assert models[:8] == FULL
-        assert all(m.endswith(":free") for m in models[8:]) and len(models[8:]) == 2  # OpenRouter :free last
+        assert models[:len(want)] == want
+        tail = models[len(want):]
+        assert all(m.endswith(":free") for m in tail) and len(tail) == 2  # OpenRouter :free last
     # other routes still drop the premium Flash models in DEV_MODE
     assert "gemini-3.6-flash" not in [m for _, m in route_targets("persona")]
 

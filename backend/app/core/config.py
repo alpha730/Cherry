@@ -76,11 +76,19 @@ def parse_limits(provider: str, raw: Any) -> dict[str, ModelLimits]:
         return _default_limits(provider)
 
 
-# Every free model, in the order the Fix step and the mention check try them (OpenRouter :free appended by route_targets).
+# Every free model, in the order the claim verifier and the mention check try them (OpenRouter :free appended by
+# route_targets).
 FULL_FREE_CHAIN = (
     "groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:qwen/qwen3.8-27b",
     "gemini:gemini-3.1-flash-lite", "gemini:gemma-4-31b-it",
     "gemini:gemini-3.6-flash", "gemini:gemini-3.8-flash", "gemini:gemini-4-hydrogen",
+)
+# The fixer (listing rewrite) tries Gemini first: on 2026-12-01 all three Groq models failed the structured rewrite
+# output and Flash Lite wrote it, so Groq-first only cost time (user decision 2026-12-01).
+FIXER_CHAIN = (
+    "gemini:gemini-3.1-flash-lite", "gemini:gemini-3.5-flash-lite", "gemini:gemma-4-31b-it",
+    "gemini:gemini-3.6-flash", "gemini:gemini-3.8-flash", "gemini:gemini-4-hydrogen",
+    "groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:qwen/qwen3.8-27b",
 )
 
 
@@ -182,9 +190,10 @@ class Settings(BaseSettings):
                         "gemini:gemini-3.5-flash-lite", "groq:openai/gpt-oss-120b"],
             "verdict": ["gemini:gemini-3.8-flash", "gemini:gemini-3.5-flash-lite",
                         "gemini:gemini-3.1-flash-lite", "gemini:gemma-4-31b-it"],
-            # Fix step + mention check: every free model, Groq first (user decision 2026-12-01); the two
+            # Fix step + mention check: every free model (fixer Gemini first, the others Groq first); the two
             # OpenRouter :free targets are appended last. Premium Flash models stay here even in DEV_MODE.
-            **{job: list(FULL_FREE_CHAIN) for job in ("fixer", "claim_verifier", "mention_check")},
+            "fixer": list(FIXER_CHAIN),
+            **{job: list(FULL_FREE_CHAIN) for job in ("claim_verifier", "mention_check")},
         }
     )
 

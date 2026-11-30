@@ -172,7 +172,7 @@ outputs.
 [Botanical 3D Flower Landing Page ("Florilegium")](https://21st.dev/community/templates/botanical-3d-flower-landing-page)
 by **Kedhareswer Naidu** (MIT License), pulled through the 21st.dev MCP. Cherry keeps its idea of one 3D object that never
 cuts and changes at every scroll step, plus its scroll-to-scene math (credited with the MIT notice in
-`frontend/components/landing/scroll-math.ts`). The flower became a low-poly cherry rebuilt in react-three-fiber (seed →
+`frontend/components/landing/scroll-math.ts`). The flower became a procedural, realistic cherry in react-three-fiber (seed → soil → sprout →
 roots → blossom → fruit → harvest → crate). The page makes no API calls: its numbers are copied from one real audit into
 `frontend/content/example-audit.json` and labelled as such.
 

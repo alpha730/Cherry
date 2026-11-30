@@ -1,8 +1,7 @@
-import Link from "next/link";
-import { Fraunces } from "next/font/google";
+import { Abril_Fatface, Fraunces } from "next/font/google";
 import { ArrowRight, Link2 } from "lucide-react";
 import { Logo } from "@/components/logo";
-import { ThemeToggle } from "@/components/theme";
+import { TopCards } from "@/components/landing/droplets";
 import { AuthCta } from "@/components/landing/auth-cta";
 import { CherryStage } from "@/components/landing/cherry-stage";
 import { StageArt } from "@/components/landing/stage-art";
@@ -17,6 +16,8 @@ export const metadata = {
 };
 
 // Display serif: Fraunces (variable weight + optical size), bold for headlines.
+// Hero wordmark: Abril Fatface (heavy, high-contrast display serif).
+const wordmark = Abril_Fatface({ subsets: ["latin"], weight: "400", variable: "--font-abril", display: "swap" });
 const serif = Fraunces({ subsets: ["latin"], style: ["normal", "italic"], axes: ["opsz"], variable: "--font-display", display: "swap" });
 
 const ex = example;
@@ -48,7 +49,7 @@ function Label() {
 
 function Stage({ i, eyebrow, title, children, art }: { i: number; eyebrow: string; title: string; children: React.ReactNode; art?: boolean }) {
   return (
-    <article data-stage={i} className="flex flex-col justify-center py-14 md:min-h-screen md:py-24">
+    <article data-stage={i + 1} className="relative z-20 flex flex-col justify-center py-14 md:min-h-screen md:py-24">
       {art !== false && (
         <StageArt stage={i} found={s.discovered_n} score={s.cherry_score} className="mx-auto mb-6 h-auto w-48 text-foreground md:hidden" />
       )}
@@ -61,53 +62,55 @@ function Stage({ i, eyebrow, title, children, art }: { i: number; eyebrow: strin
 
 export default function Landing() {
   return (
-    <div className={cn(serif.variable, "min-h-screen")}>
-      <header className="glass fixed inset-x-0 top-0 z-40 border-b border-border">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 md:px-8">
-          <Link href="/" aria-label="Cherry home"><Logo className="text-xl" /></Link>
-          <nav className="flex items-center gap-2 text-sm sm:gap-4">
-            <a href="#story" className="hidden text-ink-2 transition-colors hover:text-foreground sm:inline">How it works</a>
-            <ThemeToggle />
-            <Link href="/login" className="text-ink-2 transition-colors hover:text-foreground">Sign in</Link>
-            <AuthCta className="hidden rounded-full bg-primary px-3.5 py-1.5 font-medium text-primary-foreground transition-colors hover:bg-primary/90 sm:inline">Audit your product</AuthCta>
-          </nav>
-        </div>
-      </header>
+    <div className={cn(serif.variable, wordmark.variable, "landing relative min-h-screen")}>
+      <div aria-hidden className="landing-sky" />
+      <TopCards />
 
-      <main id="story" data-story className="relative mx-auto max-w-6xl px-4 pt-14 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-10 md:px-8">
-        <div className="min-w-0">
-          {/* 1. SEED (also the hero) */}
-          <article data-stage={0} className="flex flex-col justify-center pb-14 pt-10 md:min-h-screen md:py-24">
-            <StageArt stage={0} found={s.discovered_n} score={s.cherry_score} className="mx-auto mb-4 h-auto w-40 text-foreground md:hidden" />
-            <p className="inline-flex self-start rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-foreground">For Amazon.in sellers</p>
-            <h1 className="mt-5 font-serif text-[46px] font-extrabold leading-[1] tracking-[-0.035em] md:text-[72px]">
+      <main id="story" data-story className="relative">
+        {/* full-bleed 3D layer: pinned while the story scrolls over it (desktop only) */}
+        <div className="pointer-events-none sticky top-0 z-10 -mb-[100svh] hidden h-[100svh] md:block">
+          <CherryStage found={s.discovered_n} score={s.cherry_score} />
+        </div>
+
+        {/* HERO: the wordmark, with the seed resting in front of it */}
+        <section data-stage={0} className="relative flex min-h-[100svh] flex-col items-center justify-center px-4 pb-10 pt-24 text-center md:pt-16">
+          <StageArt stage={0} found={s.discovered_n} score={s.cherry_score} className="relative z-20 mx-auto mb-2 h-auto w-32 text-foreground md:hidden" />
+          <p className="relative z-20 rounded-full bg-white/35 px-3 py-1 text-xs font-medium text-accent-foreground backdrop-blur-sm dark:bg-white/10">For Amazon.in sellers</p>
+          <h1 className="relative z-0 mt-2 select-none font-wordmark text-[24vw] uppercase leading-[0.86] tracking-[-0.01em] text-[var(--wordmark)] md:text-[clamp(96px,17vw,300px)]">
+            Cherry
+          </h1>
+          <div className="relative z-20 mt-6 flex max-w-2xl flex-col items-center md:mt-10">
+            <p className="font-serif text-[26px] font-bold leading-[1.1] tracking-[-0.02em] md:text-[34px]">
               Will AI shopping agents <em className="font-black text-primary">pick</em> your product?
-            </h1>
-            <p className="mt-5 max-w-lg text-[17px] leading-relaxed text-ink-2">
+            </p>
+            <p className="mt-3 max-w-lg text-[16px] leading-relaxed text-ink-2">
               Cherry sends AI buyers to shop your category on live web data, shows why they pass you over, and rewrites your listing.
             </p>
-            <div className="mt-7 flex flex-wrap items-center gap-3">
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <AuthCta className={primaryBtn}>Audit your product <ArrowRight className="size-4" /></AuthCta>
-              <a href="#seed" className={cn(btn, "glass border border-border text-foreground hover:-translate-y-0.5")}>See a real audit</a>
+              <a href="#seed" className={cn(btn, "droplet text-foreground")}>See a real audit</a>
             </div>
+          </div>
+        </section>
 
-            <div id="seed" className="mt-14 scroll-mt-24">
-              <p className="font-heading text-xs font-medium uppercase tracking-[0.18em] text-primary">01 · Seed</p>
-              <h2 className="mt-3 font-serif text-[38px] font-bold leading-[1.04] tracking-[-0.025em] md:text-[52px]">A seller plants a question.</h2>
-              <p className="mt-4 max-w-xl leading-relaxed text-ink-2">The seller pastes one Amazon.in link and asks what every small brand wonders.</p>
-              <div className="glass mt-5 max-w-xl rounded-2xl border border-border p-4">
-                <div className="flex items-center gap-2 rounded-lg border border-input bg-background/60 px-3 py-2 font-mono text-[13px] text-ink-2">
-                  <Link2 className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="truncate">amazon.in/dp/{ex.product.asin}</span>
-                </div>
-                <p className="mt-3 font-serif text-2xl font-semibold italic leading-snug">&ldquo;Why don&apos;t AI shopping agents pick my product?&rdquo;</p>
-                <p className="mt-3 text-sm text-ink-2">
-                  <span className="font-medium text-foreground">{shortTitle}</span> · {inr(ex.product.price)} · {ex.product.rating}★ · {ex.product.image_count} image{ex.product.image_count === 1 ? "" : "s"}
-                </p>
+        <div className="mx-auto max-w-6xl px-4 md:px-8">
+         <div className="min-w-0 md:w-1/2 md:pr-6">
+          {/* 1. SEED */}
+          <Stage i={0} eyebrow="Seed" title="A seller plants a question.">
+            <span id="seed" className="block scroll-mt-24" />
+            <p>The seller pastes one Amazon.in link and asks what every small brand wonders.</p>
+            <div className="glass mt-5 rounded-2xl border border-border p-4">
+              <div className="flex items-center gap-2 rounded-lg border border-input bg-background/60 px-3 py-2 font-mono text-[13px] text-ink-2">
+                <Link2 className="size-4 shrink-0 text-muted-foreground" />
+                <span className="truncate">amazon.in/dp/{ex.product.asin}</span>
               </div>
-              <Label />
+              <p className="mt-3 font-serif text-2xl font-semibold italic leading-snug text-foreground">&ldquo;Why don&apos;t AI shopping agents pick my product?&rdquo;</p>
+              <p className="mt-3 text-sm text-ink-2">
+                <span className="font-medium text-foreground">{shortTitle}</span> · {inr(ex.product.price)} · {ex.product.rating}★ · {ex.product.image_count} image{ex.product.image_count === 1 ? "" : "s"}
+              </p>
             </div>
-          </article>
+            <Label />
+          </Stage>
 
           {/* 2. ROOTS */}
           <Stage i={1} eyebrow="Roots" title="We dig into real web data.">
@@ -209,16 +212,11 @@ export default function Landing() {
           </Stage>
           {/* desktop: room for the crate to ship out while the canvas is still pinned */}
           <div aria-hidden className="hidden h-[50vh] md:block" />
-        </div>
-
-        <div className="hidden md:block">
-          <div className="sticky top-0 h-screen pt-14">
-            <CherryStage found={s.discovered_n} score={s.cherry_score} />
-          </div>
+         </div>
         </div>
       </main>
 
-      <section className="mx-auto max-w-6xl px-4 pb-24 pt-10 md:px-8">
+      <section className="relative z-20 mx-auto max-w-6xl px-4 pb-24 pt-10 md:px-8">
         <div className="glass rounded-3xl border border-border px-6 py-12 text-center md:py-16">
           <h2 className="mx-auto max-w-2xl font-serif text-[38px] font-bold leading-[1.04] tracking-[-0.025em] md:text-[56px]">See what AI buyers see.</h2>
           <p className="mx-auto mt-4 max-w-md text-ink-2">Paste one Amazon.in link. No Amazon login, no card.</p>
@@ -226,7 +224,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <footer className="border-t border-border">
+      <footer className="relative z-20 border-t border-border">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-6 text-sm text-ink-2 md:px-8">
           <Logo className="text-lg" />
           <span>Built on <a href="https://www.scrapingdog.com" className="font-medium text-foreground hover:text-primary">Scrapingdog</a></span>

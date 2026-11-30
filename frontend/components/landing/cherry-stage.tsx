@@ -54,7 +54,7 @@ export function CherryStage({ found, score }: { found: number; score: number }) 
       const centres = articles.map((a) => { const r = a.getBoundingClientRect(); return r.top + r.height / 2; });
       const raw = rawStage(centres, window.innerHeight / 2);
       signal.current.raw = raw;
-      signal.current.c = hold(raw, articles.length, 0.2);
+      signal.current.c = hold(raw, articles.length, 0.08); // short rests: the growth stays visible while scrolling
       const idx = Math.min(articles.length - 1, Math.round(raw));
       setStage((s) => (idx === s ? s : idx));
     };
@@ -79,27 +79,30 @@ export function CherryStage({ found, score }: { found: number; score: number }) 
   }, []);
 
   const goTo = (i: number) => {
-    const el = box.current?.closest("[data-story]")?.querySelectorAll<HTMLElement>("[data-stage]")[i];
+    const el = box.current?.closest("[data-story]")?.querySelectorAll<HTMLElement>("[data-stage]")[i + 1];
     el?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
   };
 
+  const story = stage - 1; // -1 = hero
   return (
     <div ref={box} className="relative h-full w-full">
       {three ? (
         <div className="absolute inset-0"><CherryCanvas signal={signal} found={found} score={score} active={onScreen} /></div>
       ) : (
-        <div className="absolute inset-0 flex items-center justify-center p-12">
-          <StageArt key={stage} stage={stage} found={found} score={score} className="rise-in h-auto w-full max-w-md text-foreground" />
+        <div className={cn("absolute inset-y-0 flex items-center justify-center p-12 transition-[left,right] duration-500",
+                           story < 0 ? "inset-x-0" : "left-1/2 right-0")}>
+          <StageArt key={stage} stage={Math.max(0, story)} found={found} score={score} className="rise-in h-auto w-full max-w-md text-foreground" />
         </div>
       )}
-      <ol className="absolute bottom-8 right-6 flex flex-col items-end gap-1.5 text-xs" aria-label="Story stages">
+      <ol className={cn("pointer-events-auto absolute bottom-8 right-6 flex flex-col items-end gap-1.5 text-xs transition-opacity duration-300",
+                        story < 0 && "pointer-events-none opacity-0")} aria-label="Story stages">
         {NAMES.map((n, i) => (
           <li key={n}>
             <button type="button" onClick={() => goTo(i)} title={LABELS[i]}
                     className={cn("inline-flex items-center gap-2 rounded-full px-2 py-0.5 transition-colors duration-200",
-                      i === stage ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}>
+                      i === story ? "font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}>
               {n}
-              <span className={cn("h-px transition-all duration-200", i === stage ? "w-6 bg-primary" : "w-3 bg-current")} />
+              <span className={cn("h-px transition-all duration-200", i === story ? "w-6 bg-primary" : "w-3 bg-current")} />
             </button>
           </li>
         ))}

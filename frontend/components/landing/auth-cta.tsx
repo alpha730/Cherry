@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 /**
- * "Audit your product": /login, or /products when this browser already holds a Supabase session.
+ * /login, or /products when this browser already holds a Supabase session.
  * Reads the stored session key only (no network, no Supabase client), so the landing page makes zero calls.
  */
-export function AuthCta({ className, children }: { className?: string; children: React.ReactNode }) {
+export function useAuthHref() {
   const [href, setHref] = useState("/login");
   useEffect(() => {
     try {
@@ -17,5 +17,11 @@ export function AuthCta({ className, children }: { className?: string; children:
       }
     } catch { /* storage blocked: keep /login */ }
   }, []);
+  return href;
+}
+
+/** "Audit your product" link. */
+export function AuthCta({ className, children }: { className?: string; children: React.ReactNode }) {
+  const href = useAuthHref();
   return <Link href={href} className={className}>{children}</Link>;
 }

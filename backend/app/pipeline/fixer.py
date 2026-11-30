@@ -26,6 +26,7 @@ from app.schemas.agent import AgentResult, DecideOutput, Persona
 from app.schemas.analysis import (
     AdviceCard,
     Claim,
+    ErrorDetail,
     EvidenceRow,
     FixAttribute,
     FixChange,
@@ -348,6 +349,46 @@ def accepted_text(orig_title: str, orig_bullets: list[str], changes: list[FixCha
     return "\n".join(lines)
 
 
+BUSY_MESSAGE = "Our free AI models are busy right now. Try again in a few minutes."
+GENERIC_FAILURE = "The fix could not be finished. Try again in a few minutes."
+
+
+def _short_status(why: str) -> str:
+    w = why.lower()
+    if "daily limit" in w or "exhausted" in w or "per-day" in w:
+        return "out of free requests for today"
+    if "429" in w or "rate limit" in w:
+        return "busy (rate limited)"
+    if m := re.search(r"http (5\d\d)", w):
+        return f"unavailable (HTTP {m.group(1)})"
+    if "timeout" in w:
+        return "timed out"
+    if "network" in w:
+        return "connection error"
+    if "invalid output" in w:
+        return "invalid answer"
+    if m := re.search(r"http (4\d\d)", w):
+        return f"rejected (HTTP {m.group(1)})"
+    if "not configured" in w or "no limits" in w or "refused" in w:
+        return "not available"
+    return "failed"
+
+
+def public_error(raw: str | None) -> tuple[str, list[ErrorDetail]]:
+    """User-facing message + (model, short status) pairs from a raw failure. Nothing raw reaches the UI."""
+    if raw in (BUSY_MESSAGE, GENERIC_FAILURE):
+        return raw, []
+    m = re.search(r"all LLM targets failed for [\w-]+: (.*)$", raw or "", re.S)
+    if not m:
+        return GENERIC_FAILURE, []
+    by_model: dict[str, str] = {}
+    for part in m.group(1).split(" | "):
+        model, sep, why = part.partition(": ")
+        if sep and model.strip():
+            by_model[model.strip()] = _short_status(why)  # the last attempt per model wins
+    return BUSY_MESSAGE, [ErrorDetail(model=k, status=v) for k, v in by_model.items()]
+
+
 class FixRun:
     def __init__(self, audit_id: str, user_id: str, router: LLMRouter | None = None) -> None:
         self.audit_id, self.user_id = audit_id, user_id
@@ -362,9 +403,10 @@ class FixRun:
         try:
             await self._run(db)
         except Exception as e:
-            log.exception("fix %s failed", self.audit_id)
-            await self._save(db, {"status": "failed", "error": f"{type(e).__name__}: {e}"})
-            self.ch.publish("fix_failed", {"error": str(e)})
+            log.exception("fix %s failed", self.audit_id)  # the full error goes to the server log only
+            msg, details = public_error(f"{type(e).__name__}: {e}")
+            await self._save(db, {"status": "failed", "error": msg, "error_details": [d.model_dump() for d in details]})
+            self.ch.publish("fix_failed", {"error": msg})
         finally:
             events.drop_later(f"fix:{self.audit_id}")
 
@@ -472,8 +514,9 @@ class FixRun:
                 vout, _ = await self.router.run_structured("claim_verifier", VERIFIER_SYSTEM, vuser, VerifierOutput,
                                                            max_output_tokens=4000, temperature=0.0,
                                                            audit_id=self.audit_id, user_id=self.user_id)
-            except LLMAllFailed as e:
-                raise RuntimeError(f"claim verifier unavailable, fix not published: {e}")
+            except LLMAllFailed:
+                log.warning("fix %s: claim verifier unavailable, fix not published", self.audit_id)
+                raise  # run() shows the "free models are busy" message; the full error is logged there
             out_claims = []
             for c in vout.claims:
                 src_txt = source_text(seller, usp, c.source) if c.source != "none" else ""

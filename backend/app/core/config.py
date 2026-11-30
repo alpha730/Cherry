@@ -76,6 +76,14 @@ def parse_limits(provider: str, raw: Any) -> dict[str, ModelLimits]:
         return _default_limits(provider)
 
 
+# Every free model, in the order the Fix step and the mention check try them (OpenRouter :free appended by route_targets).
+FULL_FREE_CHAIN = (
+    "groq:openai/gpt-oss-120b", "groq:openai/gpt-oss-20b", "groq:qwen/qwen3.8-27b",
+    "gemini:gemini-3.1-flash-lite", "gemini:gemma-4-31b-it",
+    "gemini:gemini-3.6-flash", "gemini:gemini-3.8-flash", "gemini:gemini-4-hydrogen",
+)
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=REPO_ROOT / ".env",
@@ -159,12 +167,9 @@ class Settings(BaseSettings):
                         "gemini:gemini-3.5-flash-lite", "groq:openai/gpt-oss-120b"],
             "verdict": ["gemini:gemini-3.8-flash", "gemini:gemini-3.5-flash-lite",
                         "gemini:gemini-3.1-flash-lite", "gemini:gemma-4-31b-it"],
-            "fixer": ["gemini:gemini-4-hydrogen", "gemini:gemini-3.1-flash-lite",
-                      "gemini:gemini-3.5-flash-lite", "gemini:gemma-4-31b-it"],
-            "claim_verifier": ["groq:openai/gpt-oss-120b", "gemini:gemma-4-31b-it",
-                               "gemini:gemini-3.5-flash-lite"],
-            "mention_check": ["groq:openai/gpt-oss-120b", "gemini:gemma-4-31b-it",
-                              "gemini:gemini-3.5-flash-lite"],
+            # Fix step + mention check: every free model, Groq first (user decision 2026-12-01); the two
+            # OpenRouter :free targets are appended last. Premium Flash models stay here even in DEV_MODE.
+            **{job: list(FULL_FREE_CHAIN) for job in ("fixer", "claim_verifier", "mention_check")},
         }
     )
 
@@ -186,6 +191,9 @@ class Settings(BaseSettings):
         default_factory=lambda: ["gemini:gemini-3.6-flash", "gemini:gemini-3.8-flash", "gemini:gemini-4-hydrogen"]
     )
     dev_mode: bool = True  # DEV_MODE in .env; set false for the demo
+    # Routes that keep the premium Flash models even in DEV_MODE (as late fallbacks): a fix must not fail while
+    # any free model is still available.
+    llm_premium_kept_routes: list[str] = Field(default_factory=lambda: ["fixer", "claim_verifier", "mention_check"])
 
     # --- LLM rate limits, PER MODEL (both providers limit per model). JSON maps in .env:
     #   GROQ_LIMITS={"<model-id>": {"rpm": .., "tpm": .., "rpd": ..}}
@@ -292,7 +300,7 @@ def route_targets(job: str) -> list[tuple[str, str]]:
     for t in s.llm_emergency_targets:
         if t not in targets:
             targets.append(t)
-    if s.dev_mode:
+    if s.dev_mode and job not in s.llm_premium_kept_routes:
         targets = [t for t in targets if t not in s.llm_premium_targets]
     if not targets:
         raise ValueError(f"route {job!r} has no targets left (DEV_MODE={s.dev_mode})")

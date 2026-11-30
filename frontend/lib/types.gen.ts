@@ -277,6 +277,9 @@ export type Calls = TrailCall[];
 export type AuditId = string;
 export type Status3 = "running" | "done" | "failed";
 export type Error4 = string | null;
+export type Model1 = string;
+export type Status4 = string;
+export type ErrorDetails = ErrorDetail[];
 export type OriginalTitle = string;
 export type OriginalBullets = string[];
 export type Id3 = string;
@@ -971,6 +974,7 @@ export interface FixResult {
   audit_id: AuditId;
   status: Status3;
   error: Error4;
+  error_details: ErrorDetails;
   original_title: OriginalTitle;
   original_bullets: OriginalBullets;
   fix: ListingFix | null;
@@ -991,6 +995,16 @@ export interface FixResult {
   seller_facts: SellerFacts;
   accepted_changes: AcceptedChanges;
   accepted_text: AcceptedText;
+}
+/**
+ * What the UI may show about a failure: model name + short status. Full errors stay in the server logs.
+ *
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "ErrorDetail".
+ */
+export interface ErrorDetail {
+  model: Model1;
+  status: Status4;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema

@@ -1,10 +1,40 @@
 """Raw provider calls. Return (text, tokens_in, tokens_out) or raise a ProviderError."""
+import logging
 from dataclasses import dataclass
 
 import httpx
 from pydantic import BaseModel
 
 from app.core.config import get_settings
+from app.core.redact import redact
+
+log = logging.getLogger(__name__)
+
+# Connection-level failures where the request may never have reached the provider on a healthy connection
+# (seen live: Groq "LocalProtocolError" = h11 refusing to send on a pooled connection). Retried ONCE on a brand-new
+# connection; timeouts are not retried here (the router decides).
+FRESH_RETRY = (httpx.LocalProtocolError, httpx.RemoteProtocolError, httpx.ReadError, httpx.WriteError,
+               httpx.ConnectError)
+
+
+async def post_json(provider: str, model: str, http: httpx.AsyncClient, url: str, **kw) -> httpx.Response:
+    """POST on the shared client; on a connection-level error retry once on a fresh connection.
+    The full error text is logged (redacted); callers turn remaining errors into ProviderError."""
+    try:
+        return await http.post(url, **kw)
+    except httpx.TimeoutException:
+        raise
+    except FRESH_RETRY as e:
+        log.warning("%s:%s %s on a pooled connection: %s; retrying once on a fresh connection",
+                    provider, model, type(e).__name__, redact(str(e))[:300])
+        async with httpx.AsyncClient() as fresh:
+            return await fresh.post(url, **kw)
+
+
+def network_error(provider: str, model: str, e: httpx.HTTPError) -> "ProviderError":
+    log.warning("%s:%s network %s after a fresh-connection retry: %s", provider, model, type(e).__name__,
+                redact(str(e))[:300])
+    return ProviderError(provider, model, f"network {type(e).__name__}")
 from app.llm.schema_convert import gemini_schema, openai_strict_schema
 
 
@@ -42,12 +72,12 @@ async def call_groq(http: httpx.AsyncClient, model: str, messages: Messages, sch
     if effort := s.groq_reasoning_effort.get(model):
         body["reasoning_effort"] = effort
     try:
-        r = await http.post(f"{s.groq_base_url}/chat/completions", json=body,
+        r = await post_json("groq", model, http, f"{s.groq_base_url}/chat/completions", json=body,
                             headers={"Authorization": f"Bearer {s.groq_api_key}"}, timeout=s.llm_timeout_s)
     except httpx.TimeoutException:
         raise ProviderError("groq", model, "timeout")
     except httpx.HTTPError as e:
-        raise ProviderError("groq", model, f"network {type(e).__name__}")
+        raise network_error("groq", model, e)
     if r.status_code != 200:
         raise ProviderError("groq", model, "http", r.status_code, dict(r.headers), r.text[:2000])
     d = r.json()
@@ -77,12 +107,12 @@ async def call_gemini(http: httpx.AsyncClient, model: str, messages: Messages, s
     if system and not no_sys:
         body["systemInstruction"] = {"parts": [{"text": system}]}
     try:
-        r = await http.post(f"{s.gemini_base_url}/models/{model}:generateContent", json=body,
+        r = await post_json("gemini", model, http, f"{s.gemini_base_url}/models/{model}:generateContent", json=body,
                             headers={"x-goog-api-key": s.gemini_api_key}, timeout=s.llm_timeout_s)
     except httpx.TimeoutException:
         raise ProviderError("gemini", model, "timeout")
     except httpx.HTTPError as e:
-        raise ProviderError("gemini", model, f"network {type(e).__name__}")
+        raise network_error("gemini", model, e)
     if r.status_code != 200:
         raise ProviderError("gemini", model, "http", r.status_code, dict(r.headers), r.text[:2000])
     d = r.json()
@@ -129,12 +159,12 @@ async def call_openrouter(http: httpx.AsyncClient, model: str, messages: Message
         "provider": {"allow_fallbacks": False, "require_parameters": True},
     }
     try:
-        r = await http.post(f"{s.openrouter_base_url}/chat/completions", json=body,
+        r = await post_json("openrouter", model, http, f"{s.openrouter_base_url}/chat/completions", json=body,
                             headers={"Authorization": f"Bearer {s.openrouter_api_key}"}, timeout=s.llm_timeout_s)
     except httpx.TimeoutException:
         raise ProviderError("openrouter", model, "timeout")
     except httpx.HTTPError as e:
-        raise ProviderError("openrouter", model, f"network {type(e).__name__}")
+        raise network_error("openrouter", model, e)
     if r.status_code != 200:
         raise ProviderError("openrouter", model, "http", r.status_code, dict(r.headers), r.text[:2000])
     d = r.json()

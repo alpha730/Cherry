@@ -10,6 +10,7 @@ Groq and Gemini both limit per MODEL, so every bucket, counter and exhaustion fl
 Limits come only from config (GROQ_LIMITS / GEMINI_LIMITS); there are no defaults.
 """
 import asyncio
+import hashlib
 import json
 import logging
 import re
@@ -177,8 +178,25 @@ class QuotaStore(Protocol):
     async def mark(self, provider: str, model: str, until: datetime, reason: str) -> None: ...
 
 
+def key_tag(provider: str) -> str:
+    """Short, non-reversible id of the provider API key in use (8 hex chars of SHA-256; never the key itself).
+    Quota state is stored per key, so swapping a key starts with a clean slate automatically."""
+    key = getattr(get_settings(), f"{provider}_api_key", "") or ""
+    return hashlib.sha256(key.encode()).hexdigest()[:8] if key else "nokey"
+
+
+def tagged_model(provider: str, model: str) -> str:
+    return f"{model}@{key_tag(provider)}"
+
+
+def untag_model(provider: str, stored: str) -> str | None:
+    """The model name if `stored` belongs to the CURRENT key, else None (other key, or a row from before tagging)."""
+    model, sep, tag = stored.rpartition("@")
+    return model if sep and tag == key_tag(provider) else None
+
+
 class SupabaseQuotaStore:
-    """Backed by the `llm_quota_state` table (service role only)."""
+    """Backed by the `llm_quota_state` table (service role only). The model column holds "<model>@<key tag>"."""
 
     async def load_active(self) -> dict[Key, datetime]:
         from app.core.supabase import get_service_client
@@ -186,14 +204,18 @@ class SupabaseQuotaStore:
         db = await get_service_client()
         now = datetime.now(UTC).isoformat()
         res = await db.table("llm_quota_state").select("*").gt("exhausted_until", now).execute()
-        return {(r["provider"], r["model"]): datetime.fromisoformat(r["exhausted_until"]) for r in res.data}
+        out: dict[Key, datetime] = {}
+        for r in res.data:
+            if (model := untag_model(r["provider"], r["model"])) is not None:
+                out[(r["provider"], model)] = datetime.fromisoformat(r["exhausted_until"])
+        return out
 
     async def mark(self, provider: str, model: str, until: datetime, reason: str) -> None:
         from app.core.supabase import get_service_client
 
         db = await get_service_client()
         await db.table("llm_quota_state").upsert(
-            {"provider": provider, "model": model, "exhausted_until": until.isoformat(),
+            {"provider": provider, "model": tagged_model(provider, model), "exhausted_until": until.isoformat(),
              "reason": reason[:500], "updated_at": datetime.now(UTC).isoformat()},
             on_conflict="provider,model",
         ).execute()

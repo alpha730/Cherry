@@ -71,7 +71,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {NAV.map(({ href, label, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`);
             return (
-              <Droplet key={href} href={href} primary={active} className="h-11 justify-start gap-3 px-4 text-[15px]">
+              <Droplet key={href} href={href} active={active} className="h-11 justify-start gap-3 px-4 text-[15px]">
                 <Icon className="size-4" /> {label}
               </Droplet>
             );
@@ -112,7 +112,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* phone: the section links as a scrollable row of droplets */}
           <nav className="-mx-3 flex w-[calc(100%+1.5rem)] gap-2 overflow-x-auto px-3 py-2 md:hidden">
             {NAV.map(({ href, label }) => (
-              <Droplet key={href} href={href} primary={pathname === href || pathname.startsWith(`${href}/`)} className="h-9 px-3.5">{label}</Droplet>
+              <Droplet key={href} href={href} active={pathname === href || pathname.startsWith(`${href}/`)} className="h-9 px-3.5">{label}</Droplet>
             ))}
           </nav>
         </header>

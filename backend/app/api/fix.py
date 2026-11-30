@@ -6,7 +6,7 @@ from fastapi.responses import StreamingResponse
 from app.core.auth import CurrentUser, current_user, current_user_sse
 from app.core.supabase import get_service_client
 from app.pipeline import events
-from app.pipeline.fixer import FixRun, accepted_text
+from app.pipeline.fixer import FixRun, accepted_text, public_error
 from app.schemas.analysis import FixAccept, FixChange, FixResult, YesNoAnswers
 
 router = APIRouter(prefix="/audits", tags=["fix"])
@@ -53,6 +53,9 @@ async def get_fix(audit_id: str, user: CurrentUser = Depends(current_user)) -> F
     if not row:
         raise HTTPException(404, "No fix generated for this audit yet")
     fr = FixResult.model_validate(row["data"])
+    if fr.status == "failed":  # fixes saved before the friendly-error change still hold the raw provider error
+        msg, details = public_error(fr.error)
+        fr.error, fr.error_details = msg, (fr.error_details or details)
     fr.accepted_text = accepted_text(fr.original_title, fr.original_bullets, fr.changes, fr.accepted_changes)
     return fr
 

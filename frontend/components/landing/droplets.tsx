@@ -29,16 +29,17 @@ function useRipples() {
 }
 
 /** One small glass card that behaves like a water droplet: wobbles on hover, squishes and ripples on press. */
-export function Droplet({ href, onClick, primary, className, children, label }: {
-  href?: string; onClick?: () => void; primary?: boolean; className?: string; children: React.ReactNode; label?: string;
+export function Droplet({ href, onClick, primary, active, className, children, label }: {
+  href?: string; onClick?: () => void; primary?: boolean; active?: boolean; className?: string; children: React.ReactNode; label?: string;
 }) {
   const { add, layer } = useRipples();
-  const cls = cn("droplet h-10 shrink-0 gap-2 whitespace-nowrap px-4 text-sm font-medium", primary && "droplet-primary", className);
+  const cls = cn("droplet h-10 shrink-0 gap-2 whitespace-nowrap px-4 text-sm font-medium", primary && "droplet-primary",
+                 active && "droplet-active", className);
   if (href) {
     const internal = href.startsWith("/");
     return internal
-      ? <Link href={href} className={cls} onPointerDown={add} aria-label={label}>{layer}{children}</Link>
-      : <a href={href} className={cls} onPointerDown={add} aria-label={label}>{layer}{children}</a>;
+      ? <Link href={href} className={cls} onPointerDown={add} aria-label={label} aria-current={active ? "page" : undefined}>{layer}{children}</Link>
+      : <a href={href} className={cls} onPointerDown={add} aria-label={label} aria-current={active ? "page" : undefined}>{layer}{children}</a>;
   }
   return <button type="button" className={cls} onPointerDown={add} onClick={onClick} aria-label={label}>{layer}{children}</button>;
 }

@@ -873,6 +873,25 @@
       "title": "EngineStatus",
       "type": "object"
     },
+    "ErrorDetail": {
+      "description": "What the UI may show about a failure: model name + short status. Full errors stay in the server logs.",
+      "properties": {
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "status"
+      ],
+      "title": "ErrorDetail",
+      "type": "object"
+    },
     "Evidence": {
       "properties": {
         "label": {
@@ -1130,6 +1149,13 @@
           "default": null,
           "title": "Error"
         },
+        "error_details": {
+          "items": {
+            "$ref": "#/$defs/ErrorDetail"
+          },
+          "title": "Error Details",
+          "type": "array"
+        },
         "original_title": {
           "title": "Original Title",
           "type": "string"
@@ -1296,6 +1322,7 @@
         "audit_id",
         "status",
         "error",
+        "error_details",
         "original_title",
         "original_bullets",
         "fix",

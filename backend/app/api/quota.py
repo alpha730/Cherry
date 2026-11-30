@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends
 
 from app.core.auth import CurrentUser, current_user
+from app.llm.ratelimit import untag_model
 from app.core.config import get_settings, model_limits, route_targets
 from app.core.supabase import get_service_client
 from app.schemas.api import ModelQuota, QuotaOut
@@ -31,8 +32,10 @@ async def llm_quota(user: CurrentUser = Depends(current_user)) -> QuotaOut:
         for t in route_targets(job):
             if t not in targets:
                 targets.append(t)
-    state = {(r["provider"], r["model"]): r["exhausted_until"] for r in
-             (await db.table("llm_quota_state").select("provider,model,exhausted_until").execute()).data}
+    state = {}  # only rows of the API keys in use now ("<model>@<key tag>")
+    for r in (await db.table("llm_quota_state").select("provider,model,exhausted_until").execute()).data:
+        if (m := untag_model(r["provider"], r["model"])) is not None:
+            state[(r["provider"], m)] = r["exhausted_until"]
     out = []
     for provider, model in targets:
         lim = model_limits(provider, model)

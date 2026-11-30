@@ -131,7 +131,7 @@ export default function FixPage() {
           {progress.length === 0 && <button className="mt-2 text-xs text-primary underline" onClick={() => { listen(); }}>Show live progress</button>}
         </div>
       )}
-      {error && <p role="alert" className="rounded-lg border border-primary/20 bg-accent p-3 text-sm text-accent-foreground">{error}</p>}
+      {error && <FixError message={error} details={state === "failed" ? fix?.error_details ?? [] : []} />}
 
       {fix && fix.fix && state === "ready" && (
         <div className="space-y-8">
@@ -307,5 +307,26 @@ function MissedSearches({ fix }: { fix: FixResult }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+/** A failure in plain words; model names + status behind a "Details" toggle. Raw errors stay in the server logs. */
+function FixError({ message, details }: { message: string; details: { model: string; status: string }[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div role="alert" className="rounded-lg border border-primary/20 bg-accent p-3 text-sm text-accent-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span>{message}</span>
+        {details.length > 0 && (
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+                  className="text-xs font-medium underline underline-offset-2">{open ? "Hide details" : "Details"}</button>
+        )}
+      </div>
+      {open && (
+        <ul className="mt-2 space-y-0.5 text-xs text-ink-2">
+          {details.map((d) => <li key={d.model}><span className="font-mono">{d.model}</span>: {d.status}</li>)}
+        </ul>
+      )}
+    </div>
   );
 }

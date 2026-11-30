@@ -142,6 +142,10 @@ class LLMRouter:
                         failures.append(f"{model}: provider unavailable (HTTP {e.status})")
                     elif e.kind == "timeout":
                         failures.append(f"{model}: timeout")
+                    elif e.status is None and e.kind.startswith("network"):
+                        # connection trouble (already retried once on a fresh connection): brief, keep the model
+                        # for the next pass instead of writing it off for the whole call
+                        failures.append(f"{model}: {e.kind}")
                     else:
                         dead.add((provider, model))  # 400/401/404: retrying the same request will not help
                         failures.append(f"{model}: {e.kind}" + (f" HTTP {e.status}" if e.status else ""))

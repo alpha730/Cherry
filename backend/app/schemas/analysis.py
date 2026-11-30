@@ -224,10 +224,17 @@ class SplitRates(BaseModel):
     picked_n: int
 
 
+class ErrorDetail(BaseModel):
+    """What the UI may show about a failure: model name + short status. Full errors stay in the server logs."""
+    model: str
+    status: str
+
+
 class FixResult(BaseModel):
     audit_id: str
     status: Literal["running", "done", "failed"]
-    error: str | None = None
+    error: str | None = None  # user-facing message only (never a raw provider error)
+    error_details: list[ErrorDetail] = Field(default_factory=list)
     original_title: str
     original_bullets: list[str]
     fix: ListingFix | None = None

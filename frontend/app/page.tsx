@@ -1,4 +1,3 @@
-import { Abril_Fatface, Fraunces } from "next/font/google";
 import { ArrowRight, Link2 } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { TopCards } from "@/components/landing/droplets";
@@ -15,10 +14,7 @@ export const metadata = {
   description: "Cherry sends AI buyers to shop your Amazon.in category on live web data, shows why they pass you over, and rewrites your listing.",
 };
 
-// Display serif: Fraunces (variable weight + optical size), bold for headlines.
-// Hero wordmark: Abril Fatface (heavy, high-contrast display serif).
-const wordmark = Abril_Fatface({ subsets: ["latin"], weight: "400", variable: "--font-abril", display: "swap" });
-const serif = Fraunces({ subsets: ["latin"], style: ["normal", "italic"], axes: ["opsz"], variable: "--font-display", display: "swap" });
+// Fonts (Fraunces, Abril Fatface) and the cherry sky are loaded once in app/layout.tsx for the whole site.
 
 const ex = example;
 const s = ex.score;
@@ -62,8 +58,7 @@ function Stage({ i, eyebrow, title, children, art }: { i: number; eyebrow: strin
 
 export default function Landing() {
   return (
-    <div className={cn(serif.variable, wordmark.variable, "landing relative min-h-screen")}>
-      <div aria-hidden className="landing-sky" />
+    <div className="relative min-h-screen">
       <TopCards />
 
       <main id="story" data-story className="relative">

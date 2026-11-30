@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
-import { Inter, Space_Grotesk } from "next/font/google";
+import { Abril_Fatface, Fraunces, Inter, Space_Grotesk } from "next/font/google";
 import { ThemeProvider } from "@/components/theme";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", weight: ["400", "500", "600"] });
 const spaceGrotesk = Space_Grotesk({ subsets: ["latin"], variable: "--font-space-grotesk", weight: ["500", "600", "700"] });
+// Display serif for headings (Fraunces) and the landing wordmark (Abril Fatface): one theme across the whole site.
+const display = Fraunces({ subsets: ["latin"], style: ["normal", "italic"], axes: ["opsz"], variable: "--font-display", display: "swap" });
+const wordmark = Abril_Fatface({ subsets: ["latin"], weight: "400", variable: "--font-abril", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Cherry",
@@ -14,8 +17,9 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${spaceGrotesk.variable}`} suppressHydrationWarning>
-      <body className="min-h-screen bg-background font-sans text-foreground antialiased">
+    <html lang="en" className={`${inter.variable} ${spaceGrotesk.variable} ${display.variable} ${wordmark.variable}`} suppressHydrationWarning>
+      <body className="landing min-h-screen bg-background font-sans text-foreground antialiased">
+        <div aria-hidden className="landing-sky" />
         <ThemeProvider>
           {children}
           <Toaster />

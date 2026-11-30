@@ -1,15 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Boxes, History, LogOut, ScanSearch } from "lucide-react";
 import { Logo } from "@/components/logo";
-import { ThemeToggle } from "@/components/theme";
+import { Droplet, ThemeDroplet } from "@/components/landing/droplets";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -64,48 +64,44 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
-      <aside className="glass sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar px-4 py-5 md:flex">
-        <Link href="/products" className="px-2"><Logo /></Link>
-        <nav className="mt-8 flex flex-col gap-1">
+      {/* desktop: a column of floating droplet cards instead of a sidebar panel */}
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col gap-2 px-4 py-5 md:flex">
+        <Droplet href="/products" label="Cherry home" className="h-11 self-start px-4"><Logo className="text-lg" /></Droplet>
+        <nav className="mt-6 flex flex-col gap-2.5">
           {NAV.map(({ href, label, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`);
             return (
-              <Link key={href} href={href}
-                    className={cn("flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] transition-colors duration-200",
-                      active ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
-                             : "text-ink-2 hover:bg-muted hover:text-foreground")}>
+              <Droplet key={href} href={href} primary={active} className="h-11 justify-start gap-3 px-4 text-[15px]">
                 <Icon className="size-4" /> {label}
-              </Link>
+              </Droplet>
             );
           })}
         </nav>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="glass sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-border px-4 md:px-8">
-          <div className="md:hidden"><Logo /></div>
-          <nav className="flex gap-3 text-sm md:hidden">
-            {NAV.map(({ href, label }) => (
-              <Link key={href} href={href} className={pathname.startsWith(href) ? "font-medium text-primary" : "text-ink-2"}>{label}</Link>
-            ))}
-          </nav>
-          <div className="ml-auto flex items-center gap-3">
-            <span className="hidden sm:contents"><ThemeToggle /></span>
+        <header className="relative z-30 flex flex-wrap items-center gap-2 px-3 pb-1 pt-3 md:px-8 md:pt-5">
+          <Droplet href="/products" label="Cherry home" className="h-11 px-4 md:hidden"><Logo className="text-lg" /></Droplet>
+          <div className="ml-auto flex items-center gap-2">
             {usage && (
-              <span title={`Resets on ${usage.resets_on}`} className={cn("hidden rounded-full border px-2.5 py-1 text-xs sm:inline",
-                usage.audits_limit !== null && usage.audits_used >= usage.audits_limit ? "border-primary/30 bg-accent text-accent-foreground" : "border-border text-ink-2")}>
+              <span title={`Resets on ${usage.resets_on}`} className={cn("droplet hidden h-9 px-3 text-xs sm:inline-flex",
+                usage.audits_limit !== null && usage.audits_used >= usage.audits_limit ? "text-accent-foreground" : "text-ink-2")}>
                 {usage.audits_limit === null ? `${usage.audits_used} audits this month` : `${usage.audits_used} / ${usage.audits_limit} audits this month`}
               </span>
             )}
+            <ThemeDroplet className="hidden sm:inline-flex" />
             <DropdownMenu>
-              <DropdownMenuTrigger className="flex items-center gap-2 rounded-full border border-border bg-background/60 py-1 pl-1 pr-3 text-sm transition-colors duration-200 hover:bg-muted">
-                <span className="flex size-7 items-center justify-center rounded-full bg-accent font-medium text-accent-foreground">
+              <DropdownMenuTrigger className="droplet h-10 gap-2 pl-1.5 pr-3 text-sm">
+                <span className="flex size-7 items-center justify-center rounded-full bg-primary font-medium text-primary-foreground">
                   {email.slice(0, 1).toUpperCase()}
                 </span>
                 <span className="hidden max-w-48 truncate sm:inline">{email}</span>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuLabel className="truncate">{email}</DropdownMenuLabel>
+                {/* a group label must sit inside a group (Base UI error #31 otherwise: opening the menu crashed the page) */}
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel className="truncate">{email}</DropdownMenuLabel>
+                </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={async () => { await supabase().auth.signOut(); router.replace("/login"); }}>
                   <LogOut className="size-4" /> Log out
@@ -113,6 +109,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
+          {/* phone: the section links as a scrollable row of droplets */}
+          <nav className="-mx-3 flex w-[calc(100%+1.5rem)] gap-2 overflow-x-auto px-3 py-2 md:hidden">
+            {NAV.map(({ href, label }) => (
+              <Droplet key={href} href={href} primary={pathname === href || pathname.startsWith(`${href}/`)} className="h-9 px-3.5">{label}</Droplet>
+            ))}
+          </nav>
         </header>
         <main className="flex-1 px-4 py-8 md:px-8">{children}</main>
       </div>

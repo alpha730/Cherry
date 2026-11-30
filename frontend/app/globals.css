@@ -9,7 +9,7 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-inter);
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-space-grotesk);
+  --font-heading: var(--font-display);
   --font-serif: var(--font-display);
   --font-wordmark: var(--font-abril);
   --color-ink-2: var(--ink-2);
@@ -172,7 +172,7 @@
   }
 }
 @layer base {
-  h1, h2, h3, .font-heading { font-family: var(--font-space-grotesk), system-ui, sans-serif; letter-spacing: -0.02em; }
+  h1, h2, h3, .font-heading { font-family: var(--font-display), Georgia, serif; letter-spacing: -0.02em; }
   /* Soft cherry blobs behind every page. Pure gradients (no filter), fixed, so scrolling costs nothing. */
   body::before {
     content: "";
@@ -230,7 +230,7 @@
   }
 }
 
-/* ---------- landing page: cherry-red theme (landing only; the app keeps its own theme) ---------- */
+/* ---------- cherry-red theme for the whole site (applied on <body class="landing">) ---------- */
 .landing {
   --background: #EE5A73;
   --foreground: #1F070B;
@@ -251,6 +251,22 @@
   --glass-border: rgb(255 255 255 / 0.8);
   --glass-shadow: 0 1px 2px rgb(110 10 30 / 0.1), 0 14px 34px -14px rgb(110 10 30 / 0.42);
   --wordmark: #2A0A10;
+  --card: rgb(255 244 246 / 0.78);
+  --card-foreground: #1F070B;
+  --popover: rgb(255 244 246 / 0.92);
+  --popover-foreground: #1F070B;
+  --secondary: rgb(255 255 255 / 0.4);
+  --secondary-foreground: #1F070B;
+  --accent: rgb(255 228 233 / 0.85);
+  --destructive: #8A0A24;
+  --ring: #F9A8B8;
+  --sidebar: rgb(255 244 246 / 0.4);
+  --sidebar-foreground: #1F070B;
+  --sidebar-primary: #7A0B26;
+  --sidebar-accent: rgb(255 255 255 / 0.55);
+  --sidebar-accent-foreground: #6B0A22;
+  --sidebar-border: rgb(110 10 30 / 0.18);
+  --chart-1: #7A0B26;
   --sky-1: #FFD3DB;
   --sky-2: #EE5A73;
   --sky-3: #E4506A;
@@ -277,6 +293,22 @@
   --glass-border: rgb(255 190 205 / 0.12);
   --glass-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 36px -14px rgb(0 0 0 / 0.6);
   --wordmark: #FFD6DE;
+  --card: rgb(45 8 18 / 0.72);
+  --card-foreground: #FFEEF1;
+  --popover: rgb(40 7 16 / 0.92);
+  --popover-foreground: #FFEEF1;
+  --secondary: rgb(255 255 255 / 0.07);
+  --secondary-foreground: #FFEEF1;
+  --accent: rgb(251 113 133 / 0.16);
+  --destructive: #FB7185;
+  --ring: #9F1239;
+  --sidebar: rgb(40 7 16 / 0.5);
+  --sidebar-foreground: #FFEEF1;
+  --sidebar-primary: #FB7185;
+  --sidebar-accent: rgb(251 113 133 / 0.16);
+  --sidebar-accent-foreground: #FDA4AF;
+  --sidebar-border: rgb(255 150 170 / 0.12);
+  --chart-1: #FB7185;
   --sky-1: #6E0F24;
   --sky-2: #3F0814;
   --sky-3: #26040C;
@@ -286,7 +318,7 @@
 .landing-sky {
   position: fixed;
   inset: 0;
-  z-index: 0;
+  z-index: -1; /* behind every page's content, positioned or not */
   pointer-events: none;
   background:
     radial-gradient(60vmax 45vmax at 50% 38%, var(--sky-1), transparent 70%),

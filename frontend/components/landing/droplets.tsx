@@ -43,22 +43,29 @@ export function Droplet({ href, onClick, primary, className, children, label }: 
   return <button type="button" className={cls} onPointerDown={add} onClick={onClick} aria-label={label}>{layer}{children}</button>;
 }
 
-/** Floating glass cards instead of a header bar. */
-export function TopCards() {
-  const auth = useAuthHref();
+/** Light / dark switch as a round droplet. */
+export function ThemeDroplet({ className }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- the theme is only known after hydration
   useEffect(() => setMounted(true), []);
   const dark = mounted && resolvedTheme === "dark";
   return (
+    <Droplet onClick={() => setTheme(dark ? "light" : "dark")} label={dark ? "Switch to light mode" : "Switch to dark mode"} className={cn("w-10 px-0", className)}>
+      {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+    </Droplet>
+  );
+}
+
+/** Floating glass cards instead of a header bar. */
+export function TopCards() {
+  const auth = useAuthHref();
+  return (
     <nav aria-label="Main" className="pointer-events-none fixed inset-x-0 top-0 z-40 flex items-start justify-between gap-2 p-3 md:p-5">
       <Droplet href="/" label="Cherry home" className="pointer-events-auto h-11 px-4"><Logo className="text-lg" /></Droplet>
       <div className="pointer-events-auto flex items-center gap-2">
         <Droplet href="#seed" className="hidden md:inline-flex">How it works</Droplet>
-        <Droplet onClick={() => setTheme(dark ? "light" : "dark")} label={dark ? "Switch to light mode" : "Switch to dark mode"} className="w-10 px-0">
-          {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-        </Droplet>
+        <ThemeDroplet />
         <Droplet href="/login">Sign in</Droplet>
         <Droplet href={auth} primary className="hidden sm:inline-flex">Audit your product</Droplet>
       </div>

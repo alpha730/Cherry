@@ -136,13 +136,14 @@ class ScrapingdogClient:
 
     async def call(self, api: Api, params: dict, *, audit_id: str | None = None,
                    user_id: str | None = None, use_cache: bool = True,
-                   max_retries: int | None = None) -> SDResult:
+                   max_retries: int | None = None, cache_max_age_h: float | None = None) -> SDResult:
+        """cache_max_age_h: accept a cached response only if younger than this (default: the 24 h cache TTL)."""
         s = get_settings()
         public = strip_secret_params(build_params(api, params))
         key = cache_key_for(api, public)
 
         if use_cache:
-            min_created = datetime.now(UTC) - timedelta(hours=s.api_cache_ttl_hours)
+            min_created = datetime.now(UTC) - timedelta(hours=min(s.api_cache_ttl_hours, cache_max_age_h or s.api_cache_ttl_hours))
             try:
                 hit = await self.store.cache_get(key, min_created)
             except Exception:

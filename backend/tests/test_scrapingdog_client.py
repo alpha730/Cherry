@@ -114,3 +114,24 @@ async def test_transient_400_try_again_is_retried():
     c, _, sleeps = make_client(handler)
     r = await c.google_shopping("q")
     assert len(n) == 2 and r.credits == 10
+
+
+async def test_cache_max_age_narrows_the_cache_window():
+    from datetime import UTC, datetime, timedelta
+    seen = {}
+
+    def handler(req):
+        return httpx.Response(200, json={"markdown": "answer"})
+
+    c, store, _ = make_client(handler)
+
+    async def cache_get(key, min_created):
+        seen["min_created"] = min_created
+        return None
+    store.cache_get = cache_get
+    await c.google_ai_mode("q", cache_max_age_h=20)
+    age = datetime.now(UTC) - seen["min_created"]
+    assert timedelta(hours=19, minutes=59) < age < timedelta(hours=20, minutes=1)
+    await c.google_ai_mode("q")  # default: the 24 h TTL
+    age = datetime.now(UTC) - seen["min_created"]
+    assert age > timedelta(hours=23)

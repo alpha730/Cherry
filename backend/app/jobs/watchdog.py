@@ -98,7 +98,9 @@ async def _run_daily(tracked_id: str) -> dict:
             log.info("watchdog %s: %s", aid, msg)
         runner = RealAIRunner(sd=sd, router=get_router(), snap=snap, brand_terms=brand_terms_for(snap),
                               category_words=category_words(cat), audit_id=aid, user_id=tp["user_id"], step=step,
-                              use_cache=False)
+                              # one fresh set of AI answers per day: a second check the same day (run-now,
+                              # scheduler + cron) reuses answers younger than 20 h instead of paying 10 credits each
+                              cache_max_age_h=max(1.0, s.watchdog_daily_interval_h - 4))
         checks, engines = await runner.run(personas)
         answers = len(checks)
         mentions = sum(c.mentioned for c in checks)

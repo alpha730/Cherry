@@ -64,12 +64,14 @@ def chatgpt_answer(raw: dict) -> str:
 class RealAIRunner:
     def __init__(self, *, sd: ScrapingdogClient, router: LLMRouter, snap: ProductSnapshot, brand_terms: list[str],
                  category_words: list[str], audit_id: str, user_id: str, step: Step,
-                 reference_titles: list[str] | None = None, use_cache: bool = True) -> None:
+                 reference_titles: list[str] | None = None, use_cache: bool = True,
+                 cache_max_age_h: float | None = None) -> None:
         self.sd, self.router, self.snap = sd, router, snap
         self.brand_terms, self.category_words = brand_terms, category_words
         self.audit_id, self.user_id, self.step = audit_id, user_id, step
         self.reference_titles = reference_titles or []
-        self.use_cache = use_cache  # the watchdog passes False: a daily check must read today's answers
+        self.use_cache = use_cache
+        self.cache_max_age_h = cache_max_age_h  # watchdog: reuse answers only if fetched in the last ~20 h
 
     async def _classify(self, check: RealAICheck, links: list[str]) -> RealAICheck:
         res = detect(check.answer, links, self.snap, brand_terms=self.brand_terms, category_words=self.category_words,
@@ -100,7 +102,8 @@ class RealAIRunner:
 
     async def ai_mode(self, p: Persona) -> RealAICheck | str:
         try:
-            r = await self.sd.google_ai_mode(p.query, audit_id=self.audit_id, user_id=self.user_id, use_cache=self.use_cache)
+            r = await self.sd.google_ai_mode(p.query, audit_id=self.audit_id, user_id=self.user_id, use_cache=self.use_cache,
+                                             cache_max_age_h=self.cache_max_age_h)
         except ScrapingdogError as e:
             return str(e)
         text, refs, links = ai_mode_answer(r.data)
@@ -114,7 +117,7 @@ class RealAIRunner:
         prompt = f"{p.query} — I am shopping in India, my budget is ₹{p.budget_inr:,}. Give prices in ₹."
         try:
             r = await self.sd.call("chatgpt", {"prompt": prompt}, audit_id=self.audit_id, user_id=self.user_id,
-                                   use_cache=self.use_cache,
+                                   use_cache=self.use_cache, cache_max_age_h=self.cache_max_age_h,
                                    max_retries=retries)
         except ScrapingdogError as e:
             return str(e)

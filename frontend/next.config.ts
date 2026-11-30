@@ -24,6 +24,12 @@ const nextConfig: NextConfig = {
   env: publicEnvFromRoot(),
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // Vercel restores .next/cache between deploys. With Turbopack's build cache on, a deploy served the
+    // previous compiled globals.css (old theme, no wordmark font) with the new pages. Compile CSS fresh
+    // on every build; this only costs build time, never correctness.
+    turbopackFileSystemCacheForBuild: false,
+  },
   turbopack: {
     rules: {
       "*.css": {

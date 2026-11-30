@@ -1,0 +1,184 @@
+"""Runtime configuration, loaded from environment variables / the repo-root .env.
+
+Per project rule 8, config holds ONLY: API keys, model IDs, score weights,
+Scrapingdog credit prices, concurrency/time limits, plan limits.
+"""
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import BaseModel, Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+PROVIDERS = ("groq", "gemini")
+
+
+class ModelLimits(BaseModel):
+    rpm: int = Field(gt=0)
+    tpm: int = Field(gt=0)
+    rpd: int | None = Field(default=None, gt=0)
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=REPO_ROOT / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        env_ignore_empty=True,
+    )
+
+    # --- secrets ---
+    scrapingdog_api_key: str = ""
+    groq_api_key: str = ""
+    gemini_api_key: str = ""
+    supabase_url: str = ""
+    supabase_service_role_key: str = ""
+    supabase_anon_key: str = ""
+    resend_api_key: str = ""
+
+    # --- model IDs (context section 6) ---
+    groq_model: str = "openai/gpt-oss-120b"
+    gemini_model: str = ""  # chosen from verify_apis.py list-models output
+
+    # gpt-oss on Groq is a reasoning model; lower effort = fewer tokens against the 8K TPM limit.
+    groq_reasoning_effort: str | None = "low"
+    # Models that reject a separate system instruction: the system text is merged into the first user turn.
+    llm_no_system_instruction_prefixes: list[str] = Field(default_factory=lambda: ["gemma-"])
+
+    # --- provider base URLs ---
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    scrapingdog_base_url: str = "https://api.scrapingdog.com"
+
+    # --- Scrapingdog credit prices (context section 5) ---
+    scrapingdog_credits: dict[str, int] = Field(
+        default_factory=lambda: {
+            "amazon_product": 1,
+            "amazon_search": 1,
+            "google_shopping": 10,
+            "google_ai_mode": 10,
+            "chatgpt": 10,
+            "scrape": 1,
+        }
+    )
+
+    # --- frontend origins allowed by CORS (local dev + deployed URL) ---
+    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+
+    # --- limits ---
+    scrapingdog_concurrency: int = 5
+    scrapingdog_timeout_s: float = 60.0
+    scrapingdog_max_retries: int = 2
+    api_cache_ttl_hours: int = 24
+    llm_timeout_s: float = 60.0
+
+    # --- LLM routing (context section 6): job -> ordered targets. First is primary; on 429 /
+    # 5xx / daily exhaustion the wrapper moves to the next. A target is "provider:model-id"
+    # (or bare "provider" = that provider's default model from GROQ_MODEL / GEMINI_MODEL).
+    # Chains: Flash Lite <-> Gemma <-> Groq; full-Flash jobs fall back to Flash Lite.
+    llm_routes: dict[str, list[str]] = Field(
+        default_factory=lambda: {
+            **{f"buyer_agent_{i}": ["gemini:gemini-3.5-flash-lite", "gemini:gemini-3.1-flash-lite",
+                                    "gemini:gemma-4-31b-it", "groq:openai/gpt-oss-120b"] for i in (1, 2, 3)},
+            **{f"buyer_agent_{i}": ["gemini:gemini-3.1-flash-lite", "gemini:gemini-3.5-flash-lite",
+                                    "gemini:gemma-4-31b-it", "groq:openai/gpt-oss-120b"] for i in (4, 5, 6)},
+            "buyer_agent_7": ["groq:openai/gpt-oss-120b", "gemini:gemma-4-31b-it",
+                              "gemini:gemini-3.5-flash-lite", "gemini:gemini-3.1-flash-lite"],
+            "buyer_agent_8": ["groq:openai/gpt-oss-20b", "gemini:gemma-4-31b-it",
+                              "gemini:gemini-3.1-flash-lite", "gemini:gemini-3.5-flash-lite"],
+            "category": ["gemini:gemini-3.5-flash-lite", "gemini:gemini-3.1-flash-lite",
+                         "gemini:gemma-4-31b-it", "groq:openai/gpt-oss-120b"],
+            "persona": ["gemini:gemini-3.6-flash", "gemini:gemini-3.5-flash-lite",
+                        "gemini:gemini-3.1-flash-lite", "gemini:gemma-4-31b-it"],
+            "verdict": ["gemini:gemini-3.8-flash", "gemini:gemini-3.5-flash-lite",
+                        "gemini:gemini-3.1-flash-lite", "gemini:gemma-4-31b-it"],
+            "fixer": ["gemini:gemini-4-hydrogen", "gemini:gemini-3.1-flash-lite",
+                      "gemini:gemini-3.5-flash-lite", "gemini:gemma-4-31b-it"],
+            "claim_verifier": ["groq:openai/gpt-oss-120b", "gemini:gemma-4-31b-it",
+                               "gemini:gemini-3.5-flash-lite"],
+            "mention_check": ["groq:openai/gpt-oss-120b", "gemini:gemma-4-31b-it",
+                              "gemini:gemini-3.5-flash-lite"],
+        }
+    )
+    # Full-Flash models with a tiny free daily quota (20 RPD). DEV_MODE strips them from every
+    # route so testing never burns that quota; the remaining chain (Flash Lite/Gemma/Groq) is used.
+    llm_premium_targets: list[str] = Field(
+        default_factory=lambda: ["gemini:gemini-3.6-flash", "gemini:gemini-3.8-flash", "gemini:gemini-4-hydrogen"]
+    )
+    dev_mode: bool = True  # DEV_MODE in .env; set false for the demo
+
+    # --- LLM rate limits, PER MODEL (both providers limit per model). JSON maps in .env:
+    #   GROQ_LIMITS={"<model-id>": {"rpm": .., "tpm": .., "rpd": ..}}
+    # No defaults: set from the real limits verify_apis.py reports. A model without an entry
+    # cannot be called (the limiter refuses).
+    groq_limits: dict[str, ModelLimits] = Field(default_factory=dict)
+    gemini_limits: dict[str, ModelLimits] = Field(default_factory=dict)
+
+    # Fallback daily-quota reset (time zone whose midnight resets the daily quota), used only when
+    # a daily 429 carries no reset hint. Gemini docs: "RPD quotas reset at midnight Pacific time."
+    # Groq docs state no reset time, so Groq has no entry: without a hint nothing is persisted.
+    llm_daily_reset_tz: dict[str, str] = Field(default_factory=lambda: {"gemini": "America/Los_Angeles"})
+
+    # --- Buyer agents (Phase 1): code runs data steps, LLM makes exactly 2 calls per agent
+    agent_shortlist_max: int = 5
+    agent_inspect_max: int = 3  # Amazon Product fetched only for the top N ranked shortlisted ASINs
+    agent_temperature: float = 0.3
+    agent_timeout_s: float = 60.0
+    agent_widen_timeout_s: float = 20.0  # Google Shopping is price context only; never blocks an agent longer
+
+    # --- Cherry Score weights (context section 9) ---
+    weight_discovery: float = 0.15
+    weight_shortlist: float = 0.25
+    weight_pick: float = 0.40
+    weight_real_ai: float = 0.20
+
+    def secret_values(self) -> list[str]:
+        """Every secret currently loaded; used to scrub logs and stored params."""
+        vals = [
+            self.scrapingdog_api_key,
+            self.groq_api_key,
+            self.gemini_api_key,
+            self.supabase_service_role_key,
+            self.resend_api_key,
+        ]
+        return [v for v in vals if v]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+def route_for_buyer_agent(agent_index: int) -> str:
+    """agent_index is 1-based (1..8)."""
+    return f"buyer_agent_{agent_index}"
+
+
+def route_targets(job: str) -> list[tuple[str, str]]:
+    """Ordered (provider, model) targets for a job, with premium models removed in DEV_MODE."""
+    s = get_settings()
+    if job not in s.llm_routes:
+        raise KeyError(f"no LLM route configured for job {job!r}")
+    targets = s.llm_routes[job]
+    if s.dev_mode:
+        targets = [t for t in targets if t not in s.llm_premium_targets]
+    if not targets:
+        raise ValueError(f"route {job!r} has no targets left (DEV_MODE={s.dev_mode})")
+    return [resolve_target(t) for t in targets]
+
+
+def resolve_target(target: str) -> tuple[str, str]:
+    """'groq' -> ('groq', GROQ_MODEL); 'groq:some-model' -> ('groq', 'some-model')."""
+    s = get_settings()
+    provider, _, model = target.partition(":")
+    if provider not in PROVIDERS:
+        raise ValueError(f"unknown LLM provider in route target {target!r}")
+    model = model or getattr(s, f"{provider}_model")
+    if not model:
+        raise ValueError(f"{provider.upper()}_MODEL is not set (route target {target!r})")
+    return provider, model
+
+
+def model_limits(provider: str, model: str) -> ModelLimits | None:
+    return getattr(get_settings(), f"{provider}_limits").get(model)

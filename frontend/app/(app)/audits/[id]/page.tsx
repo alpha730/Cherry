@@ -1,0 +1,64 @@
+"use client";
+
+import { useParams } from "next/navigation";
+import { Coins, Loader2, WifiOff } from "lucide-react";
+import { AgentCard } from "@/components/agent-card";
+import { ProductCard } from "@/components/product-card";
+import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useAuditStream } from "@/lib/use-audit-stream";
+
+export default function LiveAuditPage() {
+  const { id } = useParams<{ id: string }>();
+  const s = useAuditStream(id);
+  const total = s.order.length;
+  const finished = s.order.filter((k) => s.agents[k].result || s.agents[k].error).length;
+  const failed = s.order.filter((k) => s.agents[k].error).length;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="min-w-0 flex-1">
+          {s.snapshot ? <ProductCard snapshot={s.snapshot} compact /> : <Skeleton className="h-24 w-full" />}
+        </div>
+        <div className="flex w-full flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:w-72">
+          <div className="flex items-center justify-between text-sm">
+            <span className="font-medium">
+              {s.status === "done" ? "Audit complete" : s.status === "failed" ? "Audit failed" : "Agents shopping…"}
+            </span>
+            <span className="text-ink-2">{finished} / {total || 8}</span>
+          </div>
+          <Progress value={total ? (finished / total) * 100 : 0} />
+          <div className="flex items-center justify-between text-sm">
+            <span className="inline-flex items-center gap-1.5 text-ink-2"><Coins className="size-4" /> Scrapingdog credits</span>
+            <span className="font-heading font-semibold tabular-nums">{s.credits}</span>
+          </div>
+          {s.durationS !== null && <p className="text-xs text-muted-foreground">Finished in {s.durationS}s{failed ? ` · ${failed} agent(s) failed` : ""}</p>}
+          {s.connection === "reconnecting" && (
+            <p className="inline-flex items-center gap-1.5 text-xs text-warning"><WifiOff className="size-3.5" /> Connection lost — reconnecting…</p>
+          )}
+        </div>
+      </div>
+
+      {s.status === "failed" && s.error && (
+        <p role="alert" className="rounded-lg border border-primary/20 bg-accent p-3 text-sm text-accent-foreground">{s.error}</p>
+      )}
+
+      {s.auditSteps.length > 0 && (
+        <ul className="space-y-1 text-sm text-ink-2">
+          {s.auditSteps.map((m, i) => <li key={i}>• {m}</li>)}
+        </ul>
+      )}
+
+      {total === 0 && s.status !== "failed" && (
+        <div className="flex items-center gap-2 text-sm text-ink-2">
+          <Loader2 className="size-4 animate-spin" /> Fetching the live listing and creating 8 buyer personas…
+        </div>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {s.order.map((k) => <AgentCard key={k} view={s.agents[k]} sellerAsin={s.snapshot?.asin} />)}
+      </div>
+    </div>
+  );
+}

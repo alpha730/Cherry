@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cherry — Real AI says</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAFAF9}
+a{color:#1C1917;text-decoration:none}a:hover{color:#BE123C}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1C1917; background: #FAFAF9; min-height: 100vh; display: flex; flex-wrap: wrap">
+
+<aside style="flex: 1 1 232px; max-width: 100%; box-sizing: border-box; background: #FFFFFF; border-right: 1px solid #E7E5E4; padding: 24px 16px; display: flex; flex-direction: column; gap: 28px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 0 8px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: -0.02em">
+<svg width="24" height="24" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 3c0 5-3 7-6 9M13 3c1 4 4 6 7 8" fill="none" stroke="#1C1917" stroke-width="1.6" stroke-linecap="round"></path><circle cx="7.5" cy="17" r="5" fill="#BE123C"></circle><circle cx="19" cy="16" r="5" fill="#BE123C"></circle></svg>cherry</a>
+<nav style="display: flex; flex-direction: column; gap: 4px; font-size: 15px">
+<a href="Dashboard.dc.html" style="padding: 10px 12px; border-radius: 10px; color: #57534E">Products</a>
+<a href="Audit.dc.html" style="padding: 10px 12px; border-radius: 10px; background: #F5F5F4; font-weight: 600">Audits</a>
+<a href="Results.dc.html" style="padding: 10px 12px; border-radius: 10px; color: #57534E">History</a>
+</nav>
+</aside>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 40px 48px; display: flex; flex-direction: column; gap: 28px">
+
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; color: #78716C">Asked live, same 8 buyer questions</span>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 32px; letter-spacing: -0.02em">What real AI assistants say</h1>
+</div>
+<nav style="display: flex; gap: 6px; background: #F5F5F4; padding: 4px; border-radius: 12px; font-size: 14px" aria-label="Audit sections">
+<a href="Results.dc.html" style="padding: 8px 14px; border-radius: 9px; color: #57534E">Results</a>
+<a href="RealAI.dc.html" style="padding: 8px 14px; border-radius: 9px; background: #FFFFFF; font-weight: 600">Real AI says</a>
+<a href="Fix.dc.html" style="padding: 8px 14px; border-radius: 9px; color: #57534E">Fix</a>
+</nav>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<div style="flex: 1 1 220px; background: #FFFFFF; border: 1px solid #E7E5E4; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #78716C">ChatGPT mentions you</span><span style="font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 600">0 <span style="font-size: 16px; color: #78716C">of 8</span></span></div>
+<div style="flex: 1 1 220px; background: #FFFFFF; border: 1px solid #E7E5E4; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #78716C">Google AI Mode mentions you</span><span style="font-family: 'Space Grotesk', sans-serif; font-size: 32px; font-weight: 600">1 <span style="font-size: 16px; color: #78716C">of 8</span></span></div>
+<div style="flex: 1 1 220px; background: #FFFFFF; border: 1px solid #E7E5E4; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #78716C">Named most often instead</span><span style="font-family: 'Space Grotesk', sans-serif; font-size: 24px; font-weight: 600; line-height: 1.3">Competitor A</span></div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<section style="flex: 1 1 300px; background: #FFFFFF; border: 1px solid #E7E5E4; border-radius: 16px; padding: 8px; display: flex; flex-direction: column" aria-label="Buyer questions">
+<sc-for list="{{queries}}" as="q" hint-placeholder-count="8">
+<button type="button" onClick="{{q.pick}}" style="display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; padding: 14px 12px; border: none; border-radius: 10px; background: {{q.bg}}; color: #1C1917; font-size: 14px; line-height: 1.4">
+<span>{{q.text}}</span>
+<span style="flex: none; font-size: 12px; font-weight: 600; color: {{q.tagColor}}">{{q.tag}}</span>
+</button>
+</sc-for>
+</section>
+
+<section style="flex: 2 1 480px; min-width: 0; background: #FFFFFF; border: 1px solid #E7E5E4; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
+<p style="margin: 0; font-size: 15px; font-weight: 600">"{{current.text}}"</p>
+<div style="display: flex; gap: 4px; background: #F5F5F4; padding: 4px; border-radius: 10px" role="tablist" aria-label="AI assistant">
+<button type="button" role="tab" aria-selected="{{isGpt}}" onClick="{{showGpt}}" style="padding: 8px 14px; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; background: {{gptBg}}; color: #1C1917">ChatGPT</button>
+<button type="button" role="tab" aria-selected="{{isAim}}" onClick="{{showAim}}" style="padding: 8px 14px; border: none; border-radius: 8px; font-size: 13px; font-weight: 600; background: {{aimBg}}; color: #1C1917">Google AI Mode</button>
+</div>
+</div>
+<sc-if value="{{absent}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 10px; background: #FFFBEB; color: #92400E; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16.5v.5"></path></svg>
+Your product is not mentioned in this answer.</div>
+</sc-if>
+<sc-if value="{{present}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 10px; background: #FFF1F2; color: #9F1239; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>
+You are mentioned, in position 3 of 4.</div>
+</sc-if>
+<div style="font-size: 15px; line-height: 1.7; color: #292524; white-space: pre-line; background: #FAFAF9; border: 1px solid #F0EFEE; border-radius: 12px; padding: 18px 20px">{{answer}}</div>
+<sc-if value="{{isAim}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px"><span style="color: #78716C">Sources this answer cited</span><span style="color: #57534E">amazon.in product page · a review blog · a YouTube review</span></div>
+</sc-if>
+<span style="font-size: 12px; color: #78716C">Sample answer text. Live answers come from the assistant at audit time.</span>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { q: 0, engine: 'gpt' }; }
+  renderVals() {
+    const list = [
+      { text: 'best mixer grinder under 2000 for hostel', gpt: false, aim: false },
+      { text: 'durable mixer grinder for daily Indian cooking', gpt: false, aim: true },
+      { text: 'mixer grinder 750 watt 3 jar', gpt: false, aim: false },
+      { text: 'mixie for chutney and dosa batter', gpt: false, aim: false },
+      { text: 'best mixer grinder gift for mom', gpt: false, aim: false },
+      { text: 'heavy duty mixer grinder copper motor', gpt: false, aim: false },
+      { text: 'mixer jar sasta aur accha', gpt: false, aim: false },
+      { text: 'energy efficient mixer grinder made in India', gpt: false, aim: false }
+    ];
+    const s = this.state, cur = list[s.q], isGpt = s.engine === 'gpt';
+    const mentioned = isGpt ? cur.gpt : cur.aim;
+    const gptText = 'For daily Indian cooking under ₹2,000, here are strong picks:\n\n1. Competitor A — 750W, 3 jars, 4.3★ with over 2,000 reviews. Best value.\n2. Competitor C — lighter budget option with a 2-year warranty.\n3. Competitor B — quieter motor, good for small kitchens.\n\nLook for a copper motor, a wet-grinding jar and at least a 2-year warranty.';
+    const aimText = 'Top-rated mixer grinders in India right now:\n\n• Competitor A — most reviewed in this range\n• Competitor B — strong motor, 3 jars\n• Your product — 750W with a 2-year warranty\n• Competitor C — budget pick';
+    return {
+      queries: list.map((x, i) => ({ text: x.text, pick: () => this.setState({ q: i }), bg: i === s.q ? '#F5F5F4' : '#FFFFFF', tag: (x.gpt || x.aim) ? 'Mentioned' : 'Absent', tagColor: (x.gpt || x.aim) ? '#BE123C' : '#78716C' })),
+      current: cur,
+      isGpt, isAim: !isGpt,
+      gptBg: isGpt ? '#FFFFFF' : 'transparent', aimBg: isGpt ? 'transparent' : '#FFFFFF',
+      showGpt: () => this.setState({ engine: 'gpt' }), showAim: () => this.setState({ engine: 'aim' }),
+      present: mentioned, absent: !mentioned,
+      answer: mentioned ? aimText : gptText
+    };
+  }
+}
+</script>
+</body>
+</html>

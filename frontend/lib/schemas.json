@@ -1,0 +1,1682 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CherrySchemas",
+  "type": "object",
+  "properties": {
+    "ProductSnapshot": {
+      "$ref": "#/$defs/ProductSnapshot"
+    },
+    "ListingChecks": {
+      "$ref": "#/$defs/ListingChecks"
+    },
+    "SearchResult": {
+      "$ref": "#/$defs/SearchResult"
+    },
+    "ShoppingResult": {
+      "$ref": "#/$defs/ShoppingResult"
+    },
+    "Persona": {
+      "$ref": "#/$defs/Persona"
+    },
+    "AgentStep": {
+      "$ref": "#/$defs/AgentStep"
+    },
+    "AgentResult": {
+      "$ref": "#/$defs/AgentResult"
+    },
+    "RealAICheck": {
+      "$ref": "#/$defs/RealAICheck"
+    },
+    "Verdict": {
+      "$ref": "#/$defs/Verdict"
+    },
+    "ScoreRates": {
+      "$ref": "#/$defs/ScoreRates"
+    },
+    "ListingFix": {
+      "$ref": "#/$defs/ListingFix"
+    },
+    "TrackedProductCreate": {
+      "$ref": "#/$defs/TrackedProductCreate"
+    },
+    "TrackedProductOut": {
+      "$ref": "#/$defs/TrackedProductOut"
+    },
+    "AuditCreate": {
+      "$ref": "#/$defs/AuditCreate"
+    },
+    "AuditOut": {
+      "$ref": "#/$defs/AuditOut"
+    },
+    "HealthScrapingdog": {
+      "$ref": "#/$defs/HealthScrapingdog"
+    },
+    "AgentRunOut": {
+      "$ref": "#/$defs/AgentRunOut"
+    },
+    "AuditDetail": {
+      "$ref": "#/$defs/AuditDetail"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "AgentResult": {
+      "properties": {
+        "persona_id": {
+          "title": "Persona Id",
+          "type": "string"
+        },
+        "discovered": {
+          "title": "Discovered",
+          "type": "boolean"
+        },
+        "organic_position": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Organic Position"
+        },
+        "top3": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Top3",
+          "type": "array"
+        },
+        "pick_asin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pick Asin"
+        },
+        "per_candidate_reasons": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Per Candidate Reasons",
+          "type": "object"
+        },
+        "deciding_factor": {
+          "title": "Deciding Factor",
+          "type": "string"
+        },
+        "head_to_head_pick": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Head To Head Pick"
+        },
+        "phase": {
+          "default": "before",
+          "enum": [
+            "before",
+            "after"
+          ],
+          "title": "Phase",
+          "type": "string"
+        },
+        "models_used": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Models Used",
+          "type": "array"
+        }
+      },
+      "required": [
+        "persona_id",
+        "discovered",
+        "top3",
+        "pick_asin",
+        "per_candidate_reasons",
+        "deciding_factor"
+      ],
+      "title": "AgentResult",
+      "type": "object"
+    },
+    "AgentRunOut": {
+      "properties": {
+        "persona_id": {
+          "title": "Persona Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "running",
+            "done",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "steps": {
+          "items": {
+            "$ref": "#/$defs/AgentStep"
+          },
+          "title": "Steps",
+          "type": "array"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgentResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        }
+      },
+      "required": [
+        "persona_id",
+        "status"
+      ],
+      "title": "AgentRunOut",
+      "type": "object"
+    },
+    "AgentStep": {
+      "properties": {
+        "persona_id": {
+          "title": "Persona Id",
+          "type": "string"
+        },
+        "step_type": {
+          "enum": [
+            "search",
+            "widen",
+            "shortlist",
+            "inspect",
+            "decide",
+            "head_to_head",
+            "model_switch"
+          ],
+          "title": "Step Type",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "data": {
+          "additionalProperties": true,
+          "title": "Data",
+          "type": "object"
+        },
+        "timestamp": {
+          "format": "date-time",
+          "title": "Timestamp",
+          "type": "string"
+        }
+      },
+      "required": [
+        "persona_id",
+        "step_type",
+        "message",
+        "timestamp"
+      ],
+      "title": "AgentStep",
+      "type": "object"
+    },
+    "AuditCreate": {
+      "properties": {
+        "tracked_product_id": {
+          "title": "Tracked Product Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tracked_product_id"
+      ],
+      "title": "AuditCreate",
+      "type": "object"
+    },
+    "AuditDetail": {
+      "properties": {
+        "audit": {
+          "$ref": "#/$defs/AuditOut"
+        },
+        "snapshot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProductSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "checks": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ListingChecks"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "personas": {
+          "items": {
+            "$ref": "#/$defs/Persona"
+          },
+          "title": "Personas",
+          "type": "array"
+        },
+        "runs": {
+          "items": {
+            "$ref": "#/$defs/AgentRunOut"
+          },
+          "title": "Runs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "audit"
+      ],
+      "title": "AuditDetail",
+      "type": "object"
+    },
+    "AuditOut": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "tracked_product_id": {
+          "title": "Tracked Product Id",
+          "type": "string"
+        },
+        "asin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Asin"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "main_image": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Main Image"
+        },
+        "status": {
+          "enum": [
+            "running",
+            "done",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "finished_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Finished At"
+        },
+        "credits_used": {
+          "default": 0,
+          "title": "Credits Used",
+          "type": "integer"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        }
+      },
+      "required": [
+        "id",
+        "tracked_product_id",
+        "status",
+        "created_at"
+      ],
+      "title": "AuditOut",
+      "type": "object"
+    },
+    "Badges": {
+      "properties": {
+        "amazons_choice": {
+          "title": "Amazons Choice",
+          "type": "boolean"
+        },
+        "best_seller": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Best Seller"
+        },
+        "prime": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prime"
+        }
+      },
+      "required": [
+        "amazons_choice"
+      ],
+      "title": "Badges",
+      "type": "object"
+    },
+    "CustomerReview": {
+      "properties": {
+        "customer_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Customer Name"
+        },
+        "rating": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rating"
+        },
+        "stars": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stars"
+        },
+        "review_title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Review Title"
+        },
+        "date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Date"
+        },
+        "review_snippet": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Review Snippet"
+        }
+      },
+      "title": "CustomerReview",
+      "type": "object"
+    },
+    "Evidence": {
+      "properties": {
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "value",
+        "source"
+      ],
+      "title": "Evidence",
+      "type": "object"
+    },
+    "HealthScrapingdog": {
+      "properties": {
+        "asin": {
+          "title": "Asin",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "cached": {
+          "title": "Cached",
+          "type": "boolean"
+        },
+        "credits": {
+          "title": "Credits",
+          "type": "integer"
+        },
+        "latency_ms": {
+          "title": "Latency Ms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "asin",
+        "title",
+        "cached",
+        "credits",
+        "latency_ms"
+      ],
+      "title": "HealthScrapingdog",
+      "type": "object"
+    },
+    "ListingChecks": {
+      "properties": {
+        "title_length": {
+          "title": "Title Length",
+          "type": "integer"
+        },
+        "bullet_count": {
+          "title": "Bullet Count",
+          "type": "integer"
+        },
+        "missing_specs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Missing Specs",
+          "type": "array"
+        },
+        "image_count": {
+          "title": "Image Count",
+          "type": "integer"
+        },
+        "has_aplus": {
+          "title": "Has Aplus",
+          "type": "boolean"
+        },
+        "price_vs_median_pct": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price Vs Median Pct"
+        }
+      },
+      "required": [
+        "title_length",
+        "bullet_count",
+        "image_count",
+        "has_aplus"
+      ],
+      "title": "ListingChecks",
+      "type": "object"
+    },
+    "ListingFix": {
+      "properties": {
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "bullets": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Bullets",
+          "type": "array"
+        },
+        "attributes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Attributes",
+          "type": "object"
+        },
+        "search_terms": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Search Terms",
+          "type": "array"
+        },
+        "advice": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Advice",
+          "type": "array"
+        },
+        "removed_claims": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Removed Claims",
+          "type": "array"
+        },
+        "questions_for_seller": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Questions For Seller",
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "bullets",
+        "attributes",
+        "search_terms",
+        "advice",
+        "removed_claims",
+        "questions_for_seller"
+      ],
+      "title": "ListingFix",
+      "type": "object"
+    },
+    "Persona": {
+      "properties": {
+        "persona_id": {
+          "title": "Persona Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "age_band": {
+          "title": "Age Band",
+          "type": "string"
+        },
+        "city_tier": {
+          "title": "City Tier",
+          "type": "string"
+        },
+        "budget_inr": {
+          "title": "Budget Inr",
+          "type": "integer"
+        },
+        "priorities": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Priorities",
+          "type": "array"
+        },
+        "deal_breakers": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Deal Breakers",
+          "type": "array"
+        },
+        "expertise": {
+          "title": "Expertise",
+          "type": "string"
+        },
+        "query_style": {
+          "enum": [
+            "short_keyword",
+            "natural_sentence",
+            "hinglish"
+          ],
+          "title": "Query Style",
+          "type": "string"
+        },
+        "query": {
+          "title": "Query",
+          "type": "string"
+        },
+        "split": {
+          "enum": [
+            "train",
+            "held_out"
+          ],
+          "title": "Split",
+          "type": "string"
+        }
+      },
+      "required": [
+        "persona_id",
+        "name",
+        "age_band",
+        "city_tier",
+        "budget_inr",
+        "priorities",
+        "deal_breakers",
+        "expertise",
+        "query_style",
+        "query",
+        "split"
+      ],
+      "title": "Persona",
+      "type": "object"
+    },
+    "ProductSnapshot": {
+      "properties": {
+        "asin": {
+          "title": "Asin",
+          "type": "string"
+        },
+        "domain": {
+          "default": "in",
+          "title": "Domain",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "main_title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Main Title"
+        },
+        "brand": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Brand"
+        },
+        "brand_store": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Brand Store"
+        },
+        "price": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price"
+        },
+        "median_price": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Median Price"
+        },
+        "old_price": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Old Price"
+        },
+        "rating": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rating"
+        },
+        "review_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Review Count"
+        },
+        "ratings_distribution": {
+          "items": {
+            "$ref": "#/$defs/RatingBucket"
+          },
+          "title": "Ratings Distribution",
+          "type": "array"
+        },
+        "bullets": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Bullets",
+          "type": "array"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "product_information": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Product Information",
+          "type": "object"
+        },
+        "images": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Images",
+          "type": "array"
+        },
+        "main_image": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Main Image"
+        },
+        "has_aplus": {
+          "default": false,
+          "title": "Has Aplus",
+          "type": "boolean"
+        },
+        "badges": {
+          "$ref": "#/$defs/Badges"
+        },
+        "customer_reviews": {
+          "items": {
+            "$ref": "#/$defs/CustomerReview"
+          },
+          "title": "Customer Reviews",
+          "type": "array"
+        },
+        "ai_summarized_review": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ai Summarized Review"
+        },
+        "number_of_people_bought": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Number Of People Bought"
+        },
+        "availability_status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Availability Status"
+        },
+        "product_category": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Product Category"
+        },
+        "best_sellers_rank": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Best Sellers Rank",
+          "type": "array"
+        },
+        "is_frequently_returned": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Is Frequently Returned"
+        },
+        "parent_asin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Parent Asin"
+        },
+        "fetched_at": {
+          "format": "date-time",
+          "title": "Fetched At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "asin",
+        "title",
+        "badges",
+        "fetched_at"
+      ],
+      "title": "ProductSnapshot",
+      "type": "object"
+    },
+    "RatingBucket": {
+      "properties": {
+        "stars": {
+          "title": "Stars",
+          "type": "integer"
+        },
+        "percent": {
+          "title": "Percent",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "stars",
+        "percent"
+      ],
+      "title": "RatingBucket",
+      "type": "object"
+    },
+    "RealAICheck": {
+      "description": "Sources: AI Mode -> text_blocks[].snippet / citation_links / inline_product / links,\nreferences[], shopping_results[], markdown. ChatGPT -> conversation[].content blocks\n(documented shape; live response was empty on 2026-11-30), markdown.",
+      "properties": {
+        "engine": {
+          "enum": [
+            "chatgpt",
+            "ai_mode"
+          ],
+          "title": "Engine",
+          "type": "string"
+        },
+        "query": {
+          "title": "Query",
+          "type": "string"
+        },
+        "mentioned": {
+          "title": "Mentioned",
+          "type": "boolean"
+        },
+        "match_method": {
+          "enum": [
+            "exact",
+            "fuzzy",
+            "llm",
+            "none"
+          ],
+          "title": "Match Method",
+          "type": "string"
+        },
+        "matched_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Matched Text"
+        },
+        "answer": {
+          "title": "Answer",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engine",
+        "query",
+        "mentioned",
+        "match_method",
+        "answer"
+      ],
+      "title": "RealAICheck",
+      "type": "object"
+    },
+    "Reason": {
+      "properties": {
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "agents_affected": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Agents Affected",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "fixable_by": {
+          "enum": [
+            "listing",
+            "price",
+            "reviews",
+            "not_fixable"
+          ],
+          "title": "Fixable By",
+          "type": "string"
+        },
+        "confidence": {
+          "title": "Confidence",
+          "type": "number"
+        }
+      },
+      "required": [
+        "reason",
+        "agents_affected",
+        "evidence",
+        "fixable_by",
+        "confidence"
+      ],
+      "title": "Reason",
+      "type": "object"
+    },
+    "ScoreRates": {
+      "properties": {
+        "discovery": {
+          "title": "Discovery",
+          "type": "number"
+        },
+        "shortlist": {
+          "title": "Shortlist",
+          "type": "number"
+        },
+        "pick": {
+          "title": "Pick",
+          "type": "number"
+        },
+        "real_ai": {
+          "title": "Real Ai",
+          "type": "number"
+        },
+        "cherry_score": {
+          "title": "Cherry Score",
+          "type": "number"
+        },
+        "projected": {
+          "default": false,
+          "title": "Projected",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "discovery",
+        "shortlist",
+        "pick",
+        "real_ai",
+        "cherry_score"
+      ],
+      "title": "ScoreRates",
+      "type": "object"
+    },
+    "SearchResult": {
+      "description": "One item of Amazon Search `results[]`.",
+      "properties": {
+        "asin": {
+          "title": "Asin",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "price": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price"
+        },
+        "price_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price Text"
+        },
+        "old_price": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Old Price"
+        },
+        "stars": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stars"
+        },
+        "reviews": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reviews"
+        },
+        "reviews_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reviews Text"
+        },
+        "sponsored": {
+          "default": false,
+          "title": "Sponsored",
+          "type": "boolean"
+        },
+        "organic_position": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Organic Position"
+        },
+        "absolute_position": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Absolute Position"
+        },
+        "is_amazon_choice": {
+          "default": false,
+          "title": "Is Amazon Choice",
+          "type": "boolean"
+        },
+        "is_best_seller": {
+          "default": false,
+          "title": "Is Best Seller",
+          "type": "boolean"
+        },
+        "has_prime": {
+          "default": false,
+          "title": "Has Prime",
+          "type": "boolean"
+        },
+        "badges": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Badges",
+          "type": "array"
+        },
+        "number_of_people_bought": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Number Of People Bought"
+        },
+        "image": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image"
+        }
+      },
+      "required": [
+        "asin",
+        "title"
+      ],
+      "title": "SearchResult",
+      "type": "object"
+    },
+    "ShoppingResult": {
+      "description": "One item of Google Shopping `shopping_results[]`.\nNOTE: Scrapingdog's extracted_price is wrong for Indian thousands separators\n(\"\u20b936,047\" -> 36.047), so price is parsed from the `price` string instead.",
+      "properties": {
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "price": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price"
+        },
+        "price_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price Text"
+        },
+        "rating": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rating"
+        },
+        "reviews_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reviews Text"
+        },
+        "position": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Position"
+        },
+        "delivery": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Delivery"
+        },
+        "product_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Product Id"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "title": "ShoppingResult",
+      "type": "object"
+    },
+    "TrackedProductCreate": {
+      "properties": {
+        "link": {
+          "title": "Link",
+          "type": "string"
+        },
+        "target_buyer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Buyer"
+        },
+        "price_min": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price Min"
+        },
+        "price_max": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price Max"
+        },
+        "usp": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Usp"
+        },
+        "competitor_links": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 3,
+          "title": "Competitor Links",
+          "type": "array"
+        },
+        "query_language": {
+          "default": "mixed",
+          "enum": [
+            "english",
+            "hinglish",
+            "mixed"
+          ],
+          "title": "Query Language",
+          "type": "string"
+        }
+      },
+      "required": [
+        "link"
+      ],
+      "title": "TrackedProductCreate",
+      "type": "object"
+    },
+    "TrackedProductOut": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "asin": {
+          "title": "Asin",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "target_buyer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Buyer"
+        },
+        "price_min": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price Min"
+        },
+        "price_max": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price Max"
+        },
+        "usp": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Usp"
+        },
+        "competitor_links": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Competitor Links",
+          "type": "array"
+        },
+        "query_language": {
+          "title": "Query Language",
+          "type": "string"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/ProductSnapshot"
+        },
+        "checks": {
+          "$ref": "#/$defs/ListingChecks"
+        }
+      },
+      "required": [
+        "id",
+        "asin",
+        "created_at",
+        "query_language",
+        "snapshot",
+        "checks"
+      ],
+      "title": "TrackedProductOut",
+      "type": "object"
+    },
+    "Verdict": {
+      "properties": {
+        "evidence_table": {
+          "items": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "title": "Evidence Table",
+          "type": "array"
+        },
+        "reasons": {
+          "items": {
+            "$ref": "#/$defs/Reason"
+          },
+          "title": "Reasons",
+          "type": "array"
+        },
+        "dropped_reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Dropped Reasons",
+          "type": "array"
+        }
+      },
+      "required": [
+        "reasons"
+      ],
+      "title": "Verdict",
+      "type": "object"
+    }
+  }
+}

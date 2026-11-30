@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cherry — Fix</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAFAF9}
+a{color:#1C1917;text-decoration:none}a:hover{color:#BE123C}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #1C1917; background: #FAFAF9; min-height: 100vh; display: flex; flex-wrap: wrap">
+
+<aside style="flex: 1 1 232px; max-width: 100%; box-sizing: border-box; background: #FFFFFF; border-right: 1px solid #E7E5E4; padding: 24px 16px; display: flex; flex-direction: column; gap: 28px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 0 8px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: -0.02em">
+<svg width="24" height="24" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 3c0 5-3 7-6 9M13 3c1 4 4 6 7 8" fill="none" stroke="#1C1917" stroke-width="1.6" stroke-linecap="round"></path><circle cx="7.5" cy="17" r="5" fill="#BE123C"></circle><circle cx="19" cy="16" r="5" fill="#BE123C"></circle></svg>cherry</a>
+<nav style="display: flex; flex-direction: column; gap: 4px; font-size: 15px">
+<a href="Dashboard.dc.html" style="padding: 10px 12px; border-radius: 10px; color: #57534E">Products</a>
+<a href="Audit.dc.html" style="padding: 10px 12px; border-radius: 10px; background: #F5F5F4; font-weight: 600">Audits</a>
+<a href="Results.dc.html" style="padding: 10px 12px; border-radius: 10px; color: #57534E">History</a>
+</nav>
+</aside>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 40px 48px; display: flex; flex-direction: column; gap: 28px">
+
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; color: #78716C">Every claim checked against your product data</span>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 32px; letter-spacing: -0.02em">Your fixed listing</h1>
+</div>
+<nav style="display: flex; gap: 6px; background: #F5F5F4; padding: 4px; border-radius: 12px; font-size: 14px" aria-label="Audit sections">
+<a href="Results.dc.html" style="padding: 8px 14px; border-radius: 9px; color: #57534E">Results</a>
+<a href="RealAI.dc.html" style="padding: 8px 14px; border-radius: 9px; color: #57534E">Real AI says</a>
+<a href="Fix.dc.html" style="padding: 8px 14px; border-radius: 9px; background: #FFFFFF; font-weight: 600">Fix</a>
+</nav>
+</div>
+
+<section style="background: #1C1917; color: #FAFAF9; border-radius: 20px; padding: 28px 32px; display: flex; flex-wrap: wrap; gap: 32px; align-items: center">
+<div style="display: flex; align-items: center; gap: 18px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: #D6D3D1">Live score</span><span style="font-family: 'Space Grotesk', sans-serif; font-size: 44px; font-weight: 600; line-height: 1">22</span></div>
+<svg width="40" height="16" viewBox="0 0 40 16" aria-hidden="true"><path d="M2 8h34M30 2l6 6-6 6" fill="none" stroke="#A8A29E" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 13px; color: #FDA4AF">Projected</span><span style="font-family: 'Space Grotesk', sans-serif; font-size: 44px; font-weight: 600; line-height: 1; color: #FDA4AF">58</span></div>
+</div>
+<div style="flex: 1 1 360px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; font-size: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="color: #D6D3D1">Shortlisted</span><span style="font-weight: 600; font-size: 18px">2 → 7 of 8</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="color: #D6D3D1">Picked</span><span style="font-weight: 600; font-size: 18px">1 → 5 of 8</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span style="color: #D6D3D1">Held-out buyers</span><span style="font-weight: 600; font-size: 18px">0 → 1 of 2</span></div>
+</div>
+<span style="font-size: 12px; color: #D6D3D1; flex: 1 1 100%">Projected: the same 8 buyers chose again between their real top 3 and your new listing. Discovery and real AI mentions stay at live values until you publish on Amazon. Sample data.</span>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+<section style="flex: 2 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+<article style="background: #FFFFFF; border: 1px solid #E7E5E4; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Title</h2><span style="font-size: 12px; color: #78716C">Fixes reason 01</span></div>
+<p style="margin: 0; font-size: 14px; line-height: 1.6; color: #78716C; text-decoration: line-through">Kitchen Mixer Grinder for Home – Powerful Motor</p>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; background: #FFF1F2; border-radius: 8px; padding: 10px 12px">750 Watt Mixer Grinder with 3 Jars incl. Wet Grinding Jar for Chutney and Dosa Batter, 2-Year Warranty</p>
+<div style="display: flex; gap: 8px"><button type="button" style="padding: 9px 16px; border: none; border-radius: 9px; background: #1C1917; color: #FFFFFF; font-size: 13px; font-weight: 600">Accept</button><button type="button" style="padding: 9px 16px; border: 1px solid #D6D3D1; border-radius: 9px; background: #FFFFFF; color: #1C1917; font-size: 13px">Keep original</button></div>
+</article>
+
+<article style="background: #FFFFFF; border: 1px solid #E7E5E4; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px"><h2 style="margin: 0; font-size: 15px; font-weight: 600">Bullet points</h2><span style="font-size: 12px; color: #78716C">Fixes reasons 01 and 03</span></div>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.55">
+<li style="background: #FFF1F2; border-radius: 8px; padding: 10px 12px"><strong style="font-weight: 600">Grinds batter smoothly:</strong> dedicated wet-grinding jar for dosa and idli batter.</li>
+<li style="background: #FFF1F2; border-radius: 8px; padding: 10px 12px"><strong style="font-weight: 600">750 W motor:</strong> handles daily dry and wet grinding.</li>
+<li style="background: #FFF1F2; border-radius: 8px; padding: 10px 12px"><strong style="font-weight: 600">3 jars for every task:</strong> 1.5 L, 1.0 L and 0.4 L chutney jar.</li>
+<li style="padding: 10px 12px; color: #57534E">Unchanged: stainless steel blades, overload protection.</li>
+</ul>
+<div style="display: flex; gap: 8px"><button type="button" style="padding: 9px 16px; border: none; border-radius: 9px; background: #1C1917; color: #FFFFFF; font-size: 13px; font-weight: 600">Accept all</button><button type="button" style="padding: 9px 16px; border: 1px solid #D6D3D1; border-radius: 9px; background: #FFFFFF; color: #1C1917; font-size: 13px">Review one by one</button></div>
+</article>
+</section>
+
+<section style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<article style="background: #FFFBEB; border: 1px solid #FDE68A; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600; color: #78350F">Needs your confirmation</h2>
+<p style="margin: 0; font-size: 14px; color: #78350F; line-height: 1.55">We removed these because your product data doesn't prove them:</p>
+<ul style="margin: 0; padding-left: 18px; font-size: 14px; color: #78350F; line-height: 1.6"><li>"Copper motor"</li><li>"Quietest in its class"</li></ul>
+<label for="motor" style="font-size: 13px; font-weight: 600; color: #78350F">Is the motor copper-wound?</label>
+<select id="motor" style="height: 42px; border: 1px solid #FCD34D; border-radius: 9px; padding: 0 10px; font: inherit; font-size: 14px; background: #FFFFFF; color: #1C1917"><option>Not sure</option><option>Yes</option><option>No</option></select>
+</article>
+
+<article style="background: #FFFFFF; border: 1px solid #E7E5E4; border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600">Business advice</h2>
+<p style="margin: 0; font-size: 14px; color: #57534E; line-height: 1.55"><strong style="font-weight: 600; color: #1C1917">Price:</strong> you're ₹420 above the shortlist median. We don't change prices; consider a launch offer.</p>
+<p style="margin: 0; font-size: 14px; color: #57534E; line-height: 1.55"><strong style="font-weight: 600; color: #1C1917">Reviews:</strong> winners have 3–5× more reviews. Ask recent buyers for feedback.</p>
+</article>
+
+<button type="button" style="height: 52px; border: none; border-radius: 12px; background: #BE123C; color: #FFFFFF; font-size: 15px; font-weight: 600">Copy accepted listing</button>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1320}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

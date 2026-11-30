@@ -80,10 +80,10 @@ function QueryCard({ query, personaId, chatgpt, aiMode, chatgptError }: {
     <div className="rounded-xl border border-border glass-card">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
         <p className="font-medium">“{query}”</p>
-        <div className="flex gap-1 rounded-lg bg-muted p-1 text-sm">
+        <div className="flex gap-1 rounded-xl glass-row p-1 text-sm">
           {(["ai_mode", "chatgpt"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)}
-                    className={cn("rounded-md px-3 py-1", tab === t ? "bg-card font-medium shadow-sm" : "text-ink-2")}>
+                    className={cn("rounded-lg px-3 py-1", tab === t ? "liquid-active" : "liquid-item text-ink-2")}>
               {t === "ai_mode" ? "Google AI Mode" : "ChatGPT"}
             </button>
           ))}

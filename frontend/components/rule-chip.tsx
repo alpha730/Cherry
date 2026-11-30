@@ -23,12 +23,12 @@ export function RuleChip({ change, rules }: { change: FixChange; rules: Guidelin
     <span className="relative inline-flex">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={panel}
               className={cn("squish inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
-                open ? "bg-primary text-primary-foreground" : "bg-accent text-accent-foreground hover:bg-primary/15")}>
+                open ? "liquid-active text-primary" : "glass-row text-accent-foreground")}>
         <BookCheck className="size-3" /> Amazon rule{cited.length > 1 ? ` ×${cited.length}` : ""}
       </button>
       {open && (
         <span id={panel} role="dialog" aria-label="Amazon rules this change follows"
-              className="glass absolute left-0 top-full z-40 mt-1.5 block w-[min(26rem,80vw)] space-y-3 rounded-xl border border-border p-3 text-left text-xs">
+              className="glass-pop absolute left-0 top-full z-40 mt-1.5 block w-[min(26rem,80vw)] space-y-3 rounded-xl border border-border p-3 text-left text-xs">
           {change.rule_quote && (
             <span className="block rounded-lg border-l-2 border-primary bg-accent/40 px-2.5 py-1.5">
               <span className="block text-[10px] font-medium uppercase tracking-wide text-primary">The rule for this field</span>

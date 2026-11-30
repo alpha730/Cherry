@@ -31,7 +31,7 @@ function AnswerRow({ q, save }: { q: OpenQuestion; save: (b: AnswerBody) => Prom
     if (ok) setValue("");
   }
   return (
-    <li className="rounded-lg bg-card px-3 py-2.5 text-sm">
+    <li className="rounded-lg glass-row px-3 py-2.5 text-sm">
       <form className="flex flex-wrap items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (typed) submit({ values: { [q.id]: typed } }); }}>
         <label htmlFor={`ans-${q.id}`} className="min-w-48 flex-1 font-medium"
                title={q.asked_as.length > 1 ? `Merged from: ${q.asked_as.join(" · ")}` : undefined}>
@@ -72,7 +72,7 @@ export function SellerQuestions({ fix, save, regenerate }:
           <p className="mt-2 text-sm font-medium">We left these out because your product data and USP don&apos;t state them. Are they true?</p>
           <ul className="mt-2 space-y-2">
             {fix.yes_no.map((q) => (
-              <li key={q.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 text-sm">
+              <li key={q.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg glass-row px-3 py-2 text-sm">
                 <span className="flex flex-wrap items-center gap-2">“{q.claim}”{q.answer === "yes" && <ProvidedChip />}</span>
                 <span className="flex gap-1">
                   {(["yes", "no"] as const).map((v) => (
@@ -105,7 +105,7 @@ export function SellerQuestions({ fix, save, regenerate }:
       {answers.length > 0 && (
         <ul className="mt-4 flex flex-wrap gap-2" aria-label="Your answers">
           {answers.map((a) => (
-            <li key={a.id} className="inline-flex items-center gap-2 rounded-full bg-card py-1 pl-1 pr-2 text-sm shadow-[inset_0_0_0_1px_var(--glass-edge)]">
+            <li key={a.id} className="inline-flex items-center gap-2 rounded-full glass-row py-1 pl-1 pr-2 text-sm">
               <ProvidedChip />
               <span><span className="text-ink-2">{a.topic ?? a.question.replace(/\?$/, "")}:</span> {a.value}</span>
               <button type="button" aria-label={`Remove your answer to ${a.question}`} title="Remove this answer"

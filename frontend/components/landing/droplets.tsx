@@ -29,12 +29,16 @@ function useRipples() {
 }
 
 /** One small glass card that behaves like a water droplet: wobbles on hover, squishes and ripples on press. */
-export function Droplet({ href, onClick, primary, active, className, children, label }: {
-  href?: string; onClick?: () => void; primary?: boolean; active?: boolean; className?: string; children: React.ReactNode; label?: string;
+export function Droplet({ href, onClick, primary, active, inBar, className, children, label }: {
+  href?: string; onClick?: () => void; primary?: boolean; active?: boolean; inBar?: boolean; className?: string;
+  children: React.ReactNode; label?: string;
 }) {
   const { add, layer } = useRipples();
-  const cls = cn("droplet h-10 shrink-0 gap-2 whitespace-nowrap px-4 text-sm font-medium", primary && "droplet-primary",
-                 active && "droplet-active", className);
+  // inBar: an item inside a liquid bar (sidebar, top bar), exactly like a tab: plain until hovered, the glowing
+  // tab pill when active. Otherwise a free-standing droplet pill.
+  const cls = cn(inBar ? "liquid-item relative isolate inline-flex items-center overflow-hidden rounded-xl text-ink-2 hover:text-foreground"
+                       : "droplet", "h-10 shrink-0 gap-2 whitespace-nowrap px-4 text-sm font-medium",
+                 primary && "droplet-primary", active && (inBar ? "liquid-active" : "droplet-active"), className);
   if (href) {
     const internal = href.startsWith("/");
     return internal
@@ -45,14 +49,14 @@ export function Droplet({ href, onClick, primary, active, className, children, l
 }
 
 /** Light / dark switch as a round droplet. */
-export function ThemeDroplet({ className }: { className?: string }) {
+export function ThemeDroplet({ className, inBar }: { className?: string; inBar?: boolean }) {
   const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- the theme is only known after hydration
   useEffect(() => setMounted(true), []);
   const dark = mounted && resolvedTheme === "dark";
   return (
-    <Droplet onClick={() => setTheme(dark ? "light" : "dark")} label={dark ? "Switch to light mode" : "Switch to dark mode"} className={cn("w-10 px-0", className)}>
+    <Droplet onClick={() => setTheme(dark ? "light" : "dark")} label={dark ? "Switch to light mode" : "Switch to dark mode"} inBar={inBar} className={cn("w-10 justify-center px-0", className)}>
       {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
     </Droplet>
   );

@@ -65,33 +65,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen">
       {/* desktop: a column of floating droplet cards instead of a sidebar panel */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col gap-2 px-4 py-5 md:flex">
-        <Droplet href="/products" label="Cherry home" className="h-11 self-start px-4"><Logo className="text-lg" /></Droplet>
-        <nav className="mt-6 flex flex-col gap-2.5">
-          {NAV.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || pathname.startsWith(`${href}/`);
-            return (
-              <Droplet key={href} href={href} active={active} className="h-11 justify-start gap-3 px-4 text-[15px]">
-                <Icon className="size-4" /> {label}
-              </Droplet>
-            );
-          })}
-        </nav>
+      {/* desktop sidebar: one liquid-glass container (the tab bar's recipe), the selected link is the glowing pill */}
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 p-4 md:block">
+        <div className="glass-liquid flex h-full flex-col gap-1 rounded-2xl border border-border p-2">
+          <Droplet href="/products" label="Cherry home" inBar className="h-12 self-start px-3"><Logo className="text-lg" /></Droplet>
+          <nav className="mt-4 flex flex-col gap-1">
+            {NAV.map(({ href, label, icon: Icon }) => {
+              const active = pathname === href || pathname.startsWith(`${href}/`);
+              return (
+                <Droplet key={href} href={href} active={active} inBar className="h-11 justify-start gap-3 px-3 text-[15px]">
+                  <Icon className="size-4" /> {label}
+                </Droplet>
+              );
+            })}
+          </nav>
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="relative z-30 flex flex-wrap items-center gap-2 px-3 pb-1 pt-3 md:px-8 md:pt-5">
-          <Droplet href="/products" label="Cherry home" className="h-11 px-4 md:hidden"><Logo className="text-lg" /></Droplet>
-          <div className="ml-auto flex items-center gap-2">
+        <header className="relative z-30 px-3 pb-1 pt-3 md:px-8 md:pt-4">
+          {/* top bar: the same liquid container; counter, theme toggle and account are items in it */}
+          <div className="glass-liquid flex flex-wrap items-center gap-1 rounded-2xl border border-border p-1.5">
+          <Droplet href="/products" label="Cherry home" inBar className="h-10 px-3 md:hidden"><Logo className="text-lg" /></Droplet>
+          <div className="ml-auto flex items-center gap-1">
             {usage && (
-              <span title={`Resets on ${usage.resets_on}`} className={cn("droplet hidden h-9 px-3 text-xs sm:inline-flex",
+              <span title={`Resets on ${usage.resets_on}`} className={cn("liquid-item hidden h-9 items-center rounded-xl px-3 text-xs sm:inline-flex",
                 usage.audits_limit !== null && usage.audits_used >= usage.audits_limit ? "text-accent-foreground" : "text-ink-2")}>
                 {usage.audits_limit === null ? `${usage.audits_used} audits this month` : `${usage.audits_used} / ${usage.audits_limit} audits this month`}
               </span>
             )}
-            <ThemeDroplet className="hidden sm:inline-flex" />
+            <ThemeDroplet inBar className="hidden sm:inline-flex" />
             <DropdownMenu>
-              <DropdownMenuTrigger className="droplet h-10 gap-2 pl-1.5 pr-3 text-sm">
+              <DropdownMenuTrigger className="liquid-item inline-flex h-10 items-center gap-2 rounded-xl pl-1.5 pr-3 text-sm">
                 <span className="flex size-7 items-center justify-center rounded-full bg-primary font-medium text-primary-foreground">
                   {email.slice(0, 1).toUpperCase()}
                 </span>
@@ -109,12 +114,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          {/* phone: the section links as a scrollable row of droplets */}
-          <nav className="-mx-3 flex w-[calc(100%+1.5rem)] gap-2 overflow-x-auto px-3 py-2 md:hidden">
+          {/* phone: the section links as a scrollable row inside the bar */}
+          <nav className="flex w-full gap-1 overflow-x-auto md:hidden">
             {NAV.map(({ href, label }) => (
-              <Droplet key={href} href={href} active={pathname === href || pathname.startsWith(`${href}/`)} className="h-9 px-3.5">{label}</Droplet>
+              <Droplet key={href} href={href} inBar active={pathname === href || pathname.startsWith(`${href}/`)} className="h-9 px-3.5">{label}</Droplet>
             ))}
           </nav>
+          </div>
         </header>
         <main className="flex-1 px-4 py-8 md:px-8">{children}</main>
       </div>

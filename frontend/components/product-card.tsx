@@ -12,7 +12,7 @@ export function ProductCard({ snapshot: p, checks, footer, compact = false }: {
 }) {
   const image = p.main_image ?? p.images?.[0];
   return (
-    <div className="lift rounded-xl border border-border glass-card p-4">
+    <div className="lift rounded-xl border border-border glass-row p-4">
       <div className="flex gap-4">
         <div className={cn("flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-white",
                            compact ? "size-16" : "size-24")}>

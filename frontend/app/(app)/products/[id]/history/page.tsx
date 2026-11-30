@@ -83,7 +83,7 @@ export default function HistoryPage() {
               </ResponsiveContainer>
             </div>
           </section>
-          <section className="overflow-x-auto rounded-xl border border-border glass-card">
+          <section className="overflow-x-auto rounded-xl border border-border glass-data">
             <table className="w-full min-w-[560px] text-sm">
               <thead className="bg-muted text-left text-xs text-ink-2"><tr><th className="p-2">When</th><th>Run</th><th>Score</th><th>D</th><th>S</th><th>P</th><th>R</th><th>Credits</th></tr></thead>
               <tbody>

@@ -198,69 +198,116 @@
   }
 }
 
-/* ---------- glass utilities (liquid glass) ---------- */
-/* The look: thick clear glass. A tint taken from the cherry backdrop, a soft highlight along the top edge (no hard
-   white streak), a gentle edge glow, backdrop blur + saturation. Refraction at the edges is added only on large
-   static surfaces (.glass-liquid, chrome droplets) and only where SVG backdrop filters work (html[data-refract]). */
-@utility glass {
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.1), transparent 45%),
+/* ---------- liquid glass: ONE recipe, taken from the audit tab bar ---------- */
+/* Every surface is built from these shared parts, so the whole UI matches the tab bar:
+   --liquid-fill     clear glass: a sheen at the top, a tint picked up from the cherry backdrop, the glass body
+   --liquid-rim      soft highlight along the top edge + a faint glow at the bottom + a thin light edge (no streaks)
+   --liquid-halo     gentle outer glow + shadow
+   --liquid-backdrop blur + saturation (edge refraction is added on top only where allowed, see html[data-refract])
+   --liquid-active-* the selected pill: lighter glass, a cherry base line and a soft cherry glow ring */
+:root, .landing {
+  --liquid-fill:
+    linear-gradient(180deg, rgb(255 255 255 / var(--liquid-sheen)), transparent 45%),
     linear-gradient(var(--glass-tint), var(--glass-tint)),
     var(--glass-bg);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  box-shadow:
-    inset 0 1px 1px -0.5px var(--glass-highlight),
-    inset 0 10px 14px -12px var(--glass-highlight),
-    inset 0 0 0 1px var(--glass-edge),
-    0 0 22px -10px var(--glass-glow),
-    var(--glass-shadow);
-}
-/* Dense glass: cards, tables, data. Translucent, same highlight and edge, NO blur and no refraction, so numbers
-   stay crisp. */
-@utility glass-card {
-  background:
+  --liquid-fill-dense:
+    linear-gradient(180deg, rgb(255 255 255 / var(--liquid-sheen)), transparent 45%),
     linear-gradient(var(--glass-tint), var(--glass-tint)),
     var(--glass-bg-dense);
-  box-shadow:
-    inset 0 1px 1px -0.5px var(--glass-highlight),
-    inset 0 0 0 1px var(--glass-edge),
-    var(--glass-shadow);
-}
-/* Large static surfaces (tab bar, hero cards): glass + edge refraction (see html[data-refract] below). */
-@utility glass-liquid {
-  position: relative;
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.12), transparent 45%),
-    linear-gradient(var(--glass-tint), var(--glass-tint)),
-    var(--glass-bg);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  box-shadow:
+  --liquid-rim:
     inset 0 1px 1px -0.5px var(--glass-highlight),
     inset 0 12px 18px -14px var(--glass-highlight),
     inset 0 -10px 16px -14px var(--glass-glow),
+    inset 0 0 0 1px var(--glass-edge);
+  --liquid-halo: 0 0 28px -10px var(--glass-glow), var(--glass-shadow);
+  --liquid-backdrop: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  --liquid-active-fill:
+    linear-gradient(180deg, rgb(255 255 255 / var(--liquid-active-hi)), rgb(255 255 255 / var(--liquid-active-lo))),
+    linear-gradient(var(--glass-tint), var(--glass-tint));
+  --liquid-active-ring:
+    inset 0 1px 1px -0.5px var(--glass-highlight),
+    inset 0 -2px 0 0 var(--primary),
     inset 0 0 0 1px var(--glass-edge),
-    0 0 28px -10px var(--glass-glow),
-    var(--glass-shadow);
+    0 0 0 1px color-mix(in oklab, var(--primary) 16%, transparent),
+    0 0 16px -4px var(--glass-glow),
+    0 6px 14px -8px rgb(110 10 30 / 0.45);
+  --liquid-sheen: 0.12;
+  --liquid-active-hi: 0.28;
+  --liquid-active-lo: 0.08;
 }
-/* Inputs: dense clear glass, a soft cherry glow when focused. */
+.dark, .dark .landing {
+  --liquid-sheen: 0.06;
+  --liquid-active-hi: 0.1;
+  --liquid-active-lo: 0.03;
+}
+
+/* Containers, panels and cards: the full recipe; edge refraction is added in Chromium (html[data-refract]). */
+@utility glass-liquid {
+  position: relative;
+  background: var(--liquid-fill);
+  -webkit-backdrop-filter: var(--liquid-backdrop);
+  backdrop-filter: var(--liquid-backdrop);
+  box-shadow: var(--liquid-rim), var(--liquid-halo);
+}
+@utility glass-card {
+  position: relative;
+  background: var(--liquid-fill);
+  -webkit-backdrop-filter: var(--liquid-backdrop);
+  backdrop-filter: var(--liquid-backdrop);
+  box-shadow: var(--liquid-rim), var(--liquid-halo);
+}
+/* Rows in lists, repeated or live-updating cards, popovers: the same look WITHOUT the displacement filter. */
+@utility glass {
+  background: var(--liquid-fill);
+  -webkit-backdrop-filter: var(--liquid-backdrop);
+  backdrop-filter: var(--liquid-backdrop);
+  box-shadow: var(--liquid-rim), var(--liquid-halo);
+}
+@utility glass-row {
+  background: var(--liquid-fill);
+  -webkit-backdrop-filter: var(--liquid-backdrop);
+  backdrop-filter: var(--liquid-backdrop);
+  box-shadow: var(--liquid-rim), 0 6px 18px -12px rgb(110 10 30 / 0.35);
+}
+/* Tables, numbers, the API trail: same rim and glow, a denser body so figures stay crisp; never refracted. */
+@utility glass-data {
+  background: var(--liquid-fill-dense);
+  -webkit-backdrop-filter: var(--liquid-backdrop);
+  backdrop-filter: var(--liquid-backdrop);
+  box-shadow: var(--liquid-rim), var(--liquid-halo);
+}
+/* An item inside a liquid bar (tabs, sidebar links, top-bar controls): plain until hovered, squishes on press. */
+@utility liquid-item {
+  transition: transform 220ms var(--spring), background-color 200ms ease, box-shadow 200ms ease, filter 200ms ease;
+  &:hover { background-color: rgb(255 255 255 / 0.12); box-shadow: inset 0 1px 1px -0.5px var(--glass-highlight), inset 0 0 0 1px var(--glass-edge); }
+  &:active { transform: scale(0.98); filter: brightness(1.08); transition-duration: 150ms; }
+}
+/* The selected item: the tab bar's glowing pill. */
+@utility liquid-active {
+  background: var(--liquid-active-fill);
+  box-shadow: var(--liquid-active-ring);
+  color: var(--foreground);
+  font-weight: 600;
+}
+/* Inputs: dense clear glass with the same rim, a soft cherry glow when focused. */
 @utility glass-field {
-  background: linear-gradient(var(--glass-tint), var(--glass-tint)), var(--glass-bg-dense);
-  box-shadow: inset 0 1px 1px -0.5px var(--glass-highlight), inset 0 1px 3px rgb(110 10 30 / 0.08);
+  background: var(--liquid-fill-dense);
+  box-shadow: inset 0 1px 1px -0.5px var(--glass-highlight), inset 0 0 0 1px var(--glass-edge), inset 0 1px 3px rgb(110 10 30 / 0.08);
   transition: box-shadow 200ms ease, border-color 200ms ease;
   &:focus-visible {
     box-shadow: inset 0 1px 1px -0.5px var(--glass-highlight), 0 0 0 3px color-mix(in oklab, var(--primary) 24%, transparent),
       0 0 18px -6px var(--glass-glow);
   }
 }
-/* Menus, selects, popovers: nearly opaque so their text stays readable over content. */
+/* Menus, selects, dialogs, toasts: the recipe with a nearly opaque body so their text stays readable over content. */
 @utility glass-pop {
-  background: linear-gradient(var(--glass-tint), var(--glass-tint)), var(--popover);
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / var(--liquid-sheen)), transparent 45%),
+    linear-gradient(var(--glass-tint), var(--glass-tint)),
+    var(--popover);
   -webkit-backdrop-filter: blur(24px) saturate(var(--glass-saturate));
   backdrop-filter: blur(24px) saturate(var(--glass-saturate));
-  box-shadow: inset 0 1px 1px -0.5px var(--glass-highlight), inset 0 0 0 1px var(--glass-edge),
-    0 0 22px -10px var(--glass-glow), var(--glass-shadow);
+  box-shadow: var(--liquid-rim), var(--liquid-halo);
 }
 /* Press/hover feel for anything clickable: a subtle squish and brighten (spring, ~200 ms). */
 @utility squish {
@@ -271,7 +318,7 @@
 /* Hover lift for clickable cards. */
 @utility lift {
   transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
-  &:hover { transform: translateY(-2px); box-shadow: inset 0 1px 1px -0.5px var(--glass-highlight), inset 0 0 0 1px var(--glass-edge), var(--glass-shadow-hover); }
+  &:hover { transform: translateY(-2px); box-shadow: var(--liquid-rim), 0 0 30px -8px var(--glass-glow), var(--glass-shadow-hover); }
 }
 /* Fade + rise on mount (fill-mode backwards: no transform left behind afterwards). */
 @utility rise-in {
@@ -283,11 +330,24 @@
 }
 .glass-card, [data-slot="card"] { animation: cherry-rise 240ms var(--ease-out) backwards; }
 
+/* toasts (sonner draws its own box): same recipe */
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / var(--liquid-sheen)), transparent 45%),
+    linear-gradient(var(--glass-tint), var(--glass-tint)),
+    var(--popover);
+  -webkit-backdrop-filter: blur(24px) saturate(var(--glass-saturate));
+  backdrop-filter: blur(24px) saturate(var(--glass-saturate));
+  box-shadow: var(--liquid-rim), var(--liquid-halo);
+  border-color: var(--border);
+}
+
 /* Edge refraction: Chromium renders SVG filters inside backdrop-filter; other engines keep the plain blur. The
-   attribute is set by <LiquidGlassFilters/> after a feature check, never for reduced transparency. */
-html[data-refract] .glass-liquid {
-  -webkit-backdrop-filter: url(#cherry-refract) blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  backdrop-filter: url(#cherry-refract) blur(var(--glass-blur)) saturate(var(--glass-saturate));
+   attribute is set by <LiquidGlassFilters/> after a feature check, never for reduced transparency. Only containers
+   and cards get it (never rows: .glass / .glass-row / .glass-data). */
+html[data-refract] .glass-liquid, html[data-refract] .glass-card {
+  -webkit-backdrop-filter: url(#cherry-refract) var(--liquid-backdrop);
+  backdrop-filter: url(#cherry-refract) var(--liquid-backdrop);
 }
 html[data-refract] .droplet {
   -webkit-backdrop-filter: url(#cherry-refract-sm) blur(10px) saturate(180%);
@@ -295,11 +355,12 @@ html[data-refract] .droplet {
 }
 
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass, .glass-liquid { background: var(--glass-fallback); }
-  .glass-card { background: var(--glass-fallback); }
+  .glass, .glass-liquid, .glass-card, .glass-row, .glass-data, .glass-pop { background: var(--glass-fallback); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .glass, .glass-liquid, .glass-card { background: var(--glass-fallback); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .glass, .glass-liquid, .glass-card, .glass-row, .glass-data, .glass-pop, .droplet {
+    background: var(--glass-fallback); -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -416,7 +477,7 @@ html[data-refract] .droplet {
 }
 
 @layer components {
-/* ---------- water-droplet glass cards (app chrome + landing nav), liquid glass ---------- */
+/* ---------- free-standing pills (landing nav, theme toggle): the same recipe at pill size ---------- */
 .droplet {
   position: relative;
   isolation: isolate;
@@ -425,94 +486,34 @@ html[data-refract] .droplet {
   align-items: center;
   justify-content: center;
   border-radius: 9999px;
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.04) 55%),
-    linear-gradient(var(--glass-tint), var(--glass-tint)),
-    rgb(255 255 255 / 0.14);
+  background: var(--liquid-fill);
   -webkit-backdrop-filter: blur(10px) saturate(180%);
   backdrop-filter: blur(10px) saturate(180%);
-  box-shadow:
-    inset 0 1px 1px -0.5px var(--glass-highlight),
-    inset 0 8px 12px -10px var(--glass-highlight),
-    inset 0 -8px 14px -10px rgb(110 10 30 / 0.24),
-    inset 0 0 0 1px var(--glass-edge),
-    0 0 18px -8px var(--glass-glow),
-    0 10px 22px -12px rgb(110 10 30 / 0.42);
+  box-shadow: var(--liquid-rim), 0 0 18px -8px var(--glass-glow), 0 10px 22px -12px rgb(110 10 30 / 0.42);
   transition: transform 220ms var(--spring), filter 200ms ease, box-shadow 250ms ease;
   -webkit-tap-highlight-color: transparent;
-}
-.droplet::before { /* soft light pooled under the top edge (no hard streak) */
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 0 8% auto;
-  height: 55%;
-  border-radius: 9999px;
-  background: radial-gradient(80% 100% at 50% 0%, rgb(255 255 255 / 0.22), transparent 70%);
-  opacity: 0.8;
-  transition: opacity 250ms ease;
-  pointer-events: none;
 }
 .droplet:hover {
   transform: translateY(-1px) scale(1.02);
   filter: brightness(1.05) saturate(1.05);
-  box-shadow:
-    inset 0 1px 1px -0.5px var(--glass-highlight),
-    inset 0 10px 14px -10px var(--glass-highlight),
-    inset 0 -8px 14px -10px rgb(110 10 30 / 0.26),
-    inset 0 0 0 1px var(--glass-edge),
-    0 0 24px -8px var(--glass-glow),
-    0 14px 28px -12px rgb(110 10 30 / 0.48);
+  box-shadow: var(--liquid-rim), 0 0 24px -8px var(--glass-glow), 0 14px 28px -12px rgb(110 10 30 / 0.48);
 }
-.droplet:hover::before { opacity: 1; }
 .droplet:active { transform: scale(0.98); filter: brightness(1.08); transition-duration: 150ms; }
 .droplet:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .droplet-primary {
   color: #FFFFFF;
   background:
-    radial-gradient(120% 140% at 30% 12%, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.06) 46%, transparent 72%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.2), transparent 55%),
     rgb(122 11 38 / 0.92);
-}
-.dark .droplet {
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.08), transparent 55%),
-    linear-gradient(var(--glass-tint), var(--glass-tint)),
-    rgb(255 255 255 / 0.05);
-  box-shadow:
-    inset 0 1px 1px -0.5px var(--glass-highlight),
-    inset 0 -8px 14px -10px rgb(0 0 0 / 0.5),
-    inset 0 0 0 1px var(--glass-edge),
-    0 0 18px -8px var(--glass-glow),
-    0 10px 22px -10px rgb(0 0 0 / 0.7);
 }
 .dark .droplet-primary {
   color: #2A0710;
   background:
-    radial-gradient(120% 140% at 30% 12%, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.06) 46%, transparent 72%),
+    linear-gradient(180deg, rgb(255 255 255 / 0.22), transparent 55%),
     rgb(251 113 133 / 0.92);
 }
-/* selected nav pill: a subtle cherry glass tint + cherry left edge and text, not a bright fill */
-.droplet-active {
-  color: var(--primary);
-  font-weight: 600;
-  background:
-    linear-gradient(90deg, rgb(122 11 38 / 0.14), rgb(122 11 38 / 0.04)),
-    rgb(255 255 255 / 0.22);
-  box-shadow:
-    inset 3px 0 0 0 var(--primary),
-    inset 0 0 0 1px rgb(255 255 255 / 0.35),
-    0 8px 18px -10px rgb(110 10 30 / 0.4);
-}
-.droplet-active::before { opacity: 0; }
-.dark .droplet-active {
-  background:
-    linear-gradient(90deg, rgb(251 113 133 / 0.18), rgb(251 113 133 / 0.05)),
-    rgb(255 255 255 / 0.05);
-  box-shadow:
-    inset 3px 0 0 0 var(--primary),
-    inset 0 0 0 1px rgb(255 255 255 / 0.1),
-    0 8px 18px -10px rgb(0 0 0 / 0.6);
-}
+/* selected pill = the active tab pill */
+.droplet-active { background: var(--liquid-active-fill); box-shadow: var(--liquid-active-ring); color: var(--foreground); font-weight: 600; }
 }
 .droplet-ripple {
   position: absolute;
@@ -526,18 +527,8 @@ html[data-refract] .droplet {
 @keyframes droplet-ripple {
   to { transform: translate(-50%, -50%) scale(1); opacity: 0; }
 }
-/* liquid tab indicator: a drop of tinted glass with a cherry base line */
-.tab-drop {
-  background:
-    linear-gradient(180deg, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0.08)),
-    linear-gradient(var(--glass-tint), var(--glass-tint));
-  box-shadow:
-    inset 0 1px 1px -0.5px var(--glass-highlight),
-    inset 0 -2px 0 0 var(--primary),
-    inset 0 0 0 1px var(--glass-edge),
-    0 6px 14px -8px rgb(110 10 30 / 0.45);
-}
-.dark .tab-drop { background: linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.03)), linear-gradient(var(--glass-tint), var(--glass-tint)); }
+/* the tab indicator: the active pill, sliding like a drop */
+.tab-drop { background: var(--liquid-active-fill); box-shadow: var(--liquid-active-ring); }
 .tab-drop-move {
   transition: left 420ms var(--spring), width 420ms var(--spring);
   animation: liquid-slide 420ms var(--ease-out);

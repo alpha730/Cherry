@@ -31,7 +31,7 @@ export function TrailProvider({ auditId, children }: { auditId: string; children
       {children}
       {field && (
         <div className="fixed inset-0 z-50 flex justify-end bg-black/25 backdrop-blur-[2px]" onClick={() => setField(null)}>
-          <aside className="h-full w-full max-w-md overflow-y-auto border-l border-border glass p-5"
+          <aside className="h-full w-full max-w-md overflow-y-auto border-l border-border glass-data p-5"
                  onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-2">
               <div>

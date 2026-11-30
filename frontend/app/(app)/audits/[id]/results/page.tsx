@@ -85,7 +85,7 @@ export default function ResultsPage() {
         <h2 className="mb-3 font-heading text-lg font-semibold">Top reasons you lost</h2>
         {r.verdict?.error && <p className="mb-3 rounded-lg border border-warning/30 bg-warning-bg p-3 text-sm text-warning">{r.verdict.error}</p>}
         {r.verdict && r.verdict.reasons.length === 0 && !r.verdict.error && (
-          <p className="rounded-lg border border-border bg-card p-3 text-sm text-ink-2">
+          <p className="rounded-lg border border-border glass-row p-3 text-sm text-ink-2">
             {r.verdict.summary ?? "No loss reason passed the evidence check for this audit."}
           </p>
         )}
@@ -101,7 +101,7 @@ export default function ResultsPage() {
 
       <section className="mt-8">
         <h2 className="mb-3 font-heading text-lg font-semibold">Your product vs the products that won</h2>
-        <div className="overflow-x-auto rounded-xl border border-border glass-card">
+        <div className="overflow-x-auto rounded-xl border border-border glass-data">
           <table className="w-full min-w-[720px] text-sm">
             <thead className="bg-muted text-left text-xs text-ink-2">
               <tr><th className="p-3">Product</th><th className="p-3">Price</th><th className="p-3">Rating</th><th className="p-3">Reviews</th><th className="p-3">Images</th><th className="p-3">A+</th><th className="p-3">Amazon&apos;s Choice</th><th className="p-3">Picked by</th></tr>
@@ -143,7 +143,7 @@ export default function ResultsPage() {
           <h2 className="mb-3 font-heading text-lg font-semibold">Evidence</h2>
           <ul className="space-y-2">
             {(r.verdict?.evidence_table ?? []).map((e) => (
-              <li key={e.key} className="rounded-lg border border-border bg-card p-3 text-sm">
+              <li key={e.key} className="rounded-lg border border-border glass-row p-3 text-sm">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium">{e.signal}{e.seller_behind && <span className="ml-2 rounded bg-accent px-1.5 py-0.5 text-[11px] text-accent-foreground">you&apos;re behind</span>}</span>
                   <span className={cn("rounded-full px-2 py-0.5 text-xs", TAG[e.fixable_by].cls)}>{TAG[e.fixable_by].label}</span>

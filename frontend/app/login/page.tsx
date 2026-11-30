@@ -76,7 +76,7 @@ export default function LoginPage() {
               </Button>
             </form>
             <div className="relative text-center text-xs text-muted-foreground">
-              <span className="bg-card px-2">or</span>
+              <span className="px-2">or</span>
             </div>
             <Button type="button" variant="outline" className="h-10 w-full" onClick={google}>
               Continue with Google

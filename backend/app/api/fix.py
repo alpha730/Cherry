@@ -7,7 +7,8 @@ from app.core.auth import CurrentUser, current_user, current_user_sse
 from app.core.supabase import get_service_client
 from app.pipeline import events
 from app.pipeline.fixer import FixRun, accepted_text, public_error
-from app.schemas.analysis import FixAccept, FixChange, FixResult, YesNoAnswers
+from app.pipeline.questions import clean_answer, merge_questions
+from app.schemas.analysis import FixAccept, FixChange, FixResult, SellerAnswer, YesNoAnswers
 
 router = APIRouter(prefix="/audits", tags=["fix"])
 _TASKS: set[asyncio.Task] = set()
@@ -18,6 +19,14 @@ async def _owned_audit(db, audit_id: str, user_id: str) -> dict:
     if not rows:
         raise HTTPException(404, "Audit not found")
     return rows[0]
+
+
+def ensure_open_questions(fr: FixResult) -> FixResult:
+    """Fixes saved before merged questions existed only hold the raw question texts: merge them on read."""
+    if not fr.open_questions and fr.fix and fr.fix.questions_for_seller:
+        have = {a.id for a in fr.seller_answers}
+        fr.open_questions = [q for q in merge_questions(fr.fix.questions_for_seller) if q.id not in have]
+    return fr
 
 
 async def _latest(db, audit_id: str) -> dict | None:
@@ -57,7 +66,7 @@ async def get_fix(audit_id: str, user: CurrentUser = Depends(current_user)) -> F
         msg, details = public_error(fr.error)
         fr.error, fr.error_details = msg, (fr.error_details or details)
     fr.accepted_text = accepted_text(fr.original_title, fr.original_bullets, fr.changes, fr.accepted_changes)
-    return fr
+    return ensure_open_questions(fr)
 
 
 @router.post("/{audit_id}/fix/accept", response_model=FixResult)
@@ -75,7 +84,7 @@ async def accept_fix(audit_id: str, body: FixAccept, user: CurrentUser = Depends
     fr.accepted_changes = [c.id for c in fr.changes if c.id in set(body.accepted)]
     fr.accepted_text = accepted_text(fr.original_title, fr.original_bullets, fr.changes, fr.accepted_changes)
     await db.table("fixes").update({"data": fr.model_dump(mode="json")}).eq("id", row["id"]).execute()
-    return fr
+    return ensure_open_questions(fr)
 
 
 @router.get("/{audit_id}/fix/stream")
@@ -104,22 +113,44 @@ async def fix_stream(audit_id: str, user: CurrentUser = Depends(current_user_sse
 
 @router.post("/{audit_id}/fix/answers", response_model=FixResult)
 async def answer_questions(audit_id: str, body: YesNoAnswers, user: CurrentUser = Depends(current_user)) -> FixResult:
-    """Save yes/no answers. A "yes" becomes a seller-provided fact (same standing as the USP) that the next
-    generated fix may use; "no" keeps the claim out."""
+    """Save the seller's answers. A "yes" on a left-out claim and a typed answer to an open question both become
+    seller-provided facts (same standing as the USP) that the next generated fix may use. Empty or skipped answers
+    are ignored: nothing the seller did not type reaches the listing."""
     db = await get_service_client()
     await _owned_audit(db, audit_id, user.id)
     row = await _latest(db, audit_id)
     if not row:
         raise HTTPException(404, "No fix generated for this audit yet")
-    fr = FixResult.model_validate(row["data"])
+    fr = ensure_open_questions(FixResult.model_validate(row["data"]))
     by = {q.id: q for q in fr.yes_no}
-    unknown = [k for k in body.answers if k not in by]
+    oq = {q.id: q for q in fr.open_questions}
+    kept = {a.id for a in fr.seller_answers}  # answers carried from an earlier fix (their question is answered)
+    unknown = ([k for k in body.answers if k not in by] + [k for k in body.skip if k not in oq]
+               + [k for k, v in body.values.items() if k not in oq and not (k in kept and not (v or "").strip())])
     if unknown:
         raise HTTPException(422, f"Unknown question ids: {unknown}")
     for k, v in body.answers.items():
         by[k].answer = v
     fr.seller_facts = sorted({*fr.seller_facts, *[q.claim for q in fr.yes_no if q.answer == "yes"]}
                              - {q.claim for q in fr.yes_no if q.answer == "no"})
+    for k, raw in body.values.items():
+        if k not in oq:  # clearing a carried answer
+            fr.seller_answers = [a for a in fr.seller_answers if a.id != k]
+            continue
+        try:
+            oq[k].answer = clean_answer(oq[k], raw)
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        if oq[k].answer:
+            oq[k].skipped = False
+    for k, sk in body.skip.items():
+        oq[k].skipped = sk
+        if sk:
+            oq[k].answer = None
+    current = set(oq)
+    fr.seller_answers = ([a for a in fr.seller_answers if a.id not in current]
+                         + [SellerAnswer(id=q.id, topic=q.topic, question=q.question, value=q.answer)
+                            for q in fr.open_questions if q.answer])
     fr.accepted_text = accepted_text(fr.original_title, fr.original_bullets, fr.changes, fr.accepted_changes)
     await db.table("fixes").update({"data": fr.model_dump(mode="json")}).eq("id", row["id"]).execute()
     return fr

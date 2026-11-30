@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, CircleSlash, Info, XCircle } from "lucide-react";
 import { AuditTabs } from "@/components/audit-tabs";
+import { GlassCard } from "@/components/glass";
 import { ProductCard } from "@/components/product-card";
 import { RunAgain } from "@/components/run-again";
 import { T, TrailProvider } from "@/components/trail";
@@ -64,7 +65,7 @@ export default function ResultsPage() {
         </div>
       )}
       <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
-        <section className="rounded-xl border border-border glass-card p-6 text-center">
+        <GlassCard liquid className="p-6 text-center">
           <p className="text-sm text-ink-2">Cherry Score</p>
           <p className="font-heading text-7xl font-bold tracking-tight text-primary">{Math.round(s.cherry_score)}</p>
           <p className="text-sm text-muted-foreground">out of 100</p>
@@ -73,7 +74,7 @@ export default function ResultsPage() {
             100 × ({s.weights?.discovery}·D + {s.weights?.shortlist}·S + {s.weights?.pick}·P + {s.weights?.real_ai}·R),
             over {s.n_agents} completed buyer agents{failedAgents.length ? ` (${failedAgents.length} failed, excluded)` : ""}.
           </p>
-        </section>
+        </GlassCard>
         <section className="rounded-xl border border-border glass-card p-6">
           <h2 className="font-heading text-lg font-semibold">How buyers&apos; AI agents treated you</h2>
           <Funnel s={s} chatgptUnavailable={!!chatgpt && !chatgpt.available} chatgptError={chatgpt?.error} />

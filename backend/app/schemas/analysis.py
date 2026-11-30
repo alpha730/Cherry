@@ -165,6 +165,7 @@ class FixChange(BaseModel):
     rule_ids: list[str] = Field(default_factory=list)  # Amazon guideline chunk IDs this change follows (verified in code)
     rule_note: str | None = None  # "no specific rule found" / "guidelines not loaded" when rule_ids is empty
     rule_quote: str | None = None  # the part of the cited chunk about this field (e.g. its "Titles" section)
+    provided_by_seller: bool = False  # uses a fact the seller confirmed (Yes) or typed as an answer
 
 
 class GuidelineRule(BaseModel):
@@ -251,8 +252,29 @@ class YesNoQuestion(BaseModel):
     answer: Literal["yes", "no"] | None = None
 
 
+class OpenQuestion(BaseModel):
+    """A question for the seller, one per attribute (duplicates merged). Answered by typing; never guessed."""
+    id: str
+    topic: str | None = None  # "Warranty"; None for a free-text question that matched no attribute
+    question: str  # "Warranty: period and type?"
+    kind: Literal["text", "number"] = "text"
+    asked_as: list[str] = Field(default_factory=list)  # the original questions merged into this one
+    answer: str | None = None  # exactly what the seller typed
+    skipped: bool = False  # "Skip / I don't know": ignored
+
+
+class SellerAnswer(BaseModel):
+    """A typed answer, kept per audit and used by the next fix as a seller-provided fact (like a Yes)."""
+    id: str
+    topic: str | None = None
+    question: str
+    value: str
+
+
 class YesNoAnswers(BaseModel):
-    answers: dict[str, Literal["yes", "no"]]
+    answers: dict[str, Literal["yes", "no"]] = Field(default_factory=dict)  # yes/no on left-out claims
+    values: dict[str, str | None] = Field(default_factory=dict)  # open question id -> typed answer ("" / None clears)
+    skip: dict[str, bool] = Field(default_factory=dict)  # open question id -> skipped ("I don't know")
 
 
 class Headline(BaseModel):
@@ -307,6 +329,8 @@ class FixResult(BaseModel):
     missed_matched_after: int = 0
     yes_no: list["YesNoQuestion"] = Field(default_factory=list)
     seller_facts: list[str] = Field(default_factory=list)  # "yes" answers: seller-provided facts (same source as USP)
+    open_questions: list["OpenQuestion"] = Field(default_factory=list)  # merged, answerable questions
+    seller_answers: list["SellerAnswer"] = Field(default_factory=list)  # typed answers (seller-provided facts)
     accepted_changes: list[str] = Field(default_factory=list)
     accepted_text: str = ""
 

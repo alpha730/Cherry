@@ -25,7 +25,9 @@ from app.llm.router import Cooldown, LLMAllFailed, LLMRouter, data_block, get_ro
 from app.pipeline import events
 from app.pipeline.scoring import is_spec_key
 from app.schemas.agent import AgentResult, DecideOutput, Persona
+from app.pipeline.questions import answer_text, merge_questions, question_id_for_spec
 from app.schemas.analysis import (
+    SellerAnswer,
     AdviceCard,
     Claim,
     ErrorDetail,
@@ -342,6 +344,16 @@ def build_changes(orig_title: str, orig_bullets: list[str], fix: ListingFix) -> 
     return ch
 
 
+def mark_seller_provided(changes: list[FixChange], fix: ListingFix, facts: list[str],
+                         answers: list[SellerAnswer]) -> list[FixChange]:
+    """Flag changes that use a fact the seller gave: an attribute filled from a typed answer, or a change whose text
+    contains a confirmed fact or a typed answer (answers shorter than 4 characters only count for attributes)."""
+    from_answer = {f"attr:{a.name}" for a in fix.attributes if a.source == "seller_answer"}
+    given = [*facts, *[a.value for a in answers if len(_norm(a.value)) >= 4]]
+    return [c.model_copy(update={"provided_by_seller": c.id in from_answer or any(contains(c.after, g) for g in given)})
+            for c in changes]
+
+
 def accepted_text(orig_title: str, orig_bullets: list[str], changes: list[FixChange], accepted: list[str]) -> str:
     """Copy-ready listing: accepted changes; everything else stays as the seller has it now."""
     acc = set(accepted)
@@ -484,9 +496,14 @@ class FixRun:
         usp = (a.get("tracked_products") or {}).get("usp")
         prev = (await db.table("fixes").select("data").eq("audit_id", self.audit_id).order("created_at", desc=True)
                 .limit(1).execute()).data
-        seller_facts = list((prev[0]["data"].get("seller_facts") if prev else None) or [])
-        if seller_facts:  # "yes" answers are seller-provided facts, same standing as the USP
-            usp = "\n".join([x for x in [usp] if x] + [f"Seller confirmed: {f}." for f in seller_facts])
+        pdata = prev[0]["data"] if prev else {}
+        seller_facts = list(pdata.get("seller_facts") or [])
+        # typed answers and skips carry over to the next fix of this audit (answers are seller-provided facts)
+        seller_answers = [SellerAnswer.model_validate(x) for x in pdata.get("seller_answers") or []]
+        skipped_ids = {q["id"] for q in pdata.get("open_questions") or [] if q.get("skipped")}
+        if seller_facts or seller_answers:  # "yes" answers and typed answers: same standing as the USP
+            usp = "\n".join([x for x in [usp] if x] + [f"Seller confirmed: {f}." for f in seller_facts]
+                            + [f"Seller provided: {answer_text(a)}." for a in seller_answers])
         v = (await db.table("verdicts").select("data,score").eq("audit_id", self.audit_id).execute()).data[0]
         rows = [EvidenceRow.model_validate(r) for r in v["data"]["verdict"]["evidence_table"]]
         reasons = [Reason.model_validate(r) for r in v["data"]["verdict"]["reasons"]]
@@ -560,6 +577,11 @@ class FixRun:
                 attrs.append(FixAttribute(name=at.name, value=at.value, source=at.source))
             elif not asked(at.name):
                 questions.append(f"What is your product's {at.name}? (not found in your listing or USP)")
+        answered = {a.id: a for a in seller_answers}
+        for mname in missing:  # a spec the seller typed an answer for: use exactly what they typed
+            a = answered.get(question_id_for_spec(mname))
+            if a and not any(x.name.lower() == mname.lower() for x in attrs):
+                attrs.append(FixAttribute(name=mname, value=a.value, source="seller_answer"))
         for mname in missing:
             if not any(x.name.lower() == mname.lower() for x in attrs) and not asked(mname):
                 questions.append(f"What is your product's {mname}? Winning products state it; your listing does not.")
@@ -662,13 +684,17 @@ class FixRun:
                     yes_no.append({"id": qid, "claim": rc.text.strip(" ."), "question": yes_no_question(rc.text)})
         fix = ListingFix(title=title, bullets=bullets, attributes=attrs, search_terms=terms, advice=advice_cards(rows),
                          removed_claims=removed, questions_for_seller=list(dict.fromkeys(questions)), claims=claims)
-        changes = build_changes(seller.title, seller.bullets, fix)
+        changes = mark_seller_provided(build_changes(seller.title, seller.bullets, fix), fix, seller_facts, seller_answers)
+        open_qs = [q.model_copy(update={"skipped": q.id in skipped_ids})
+                   for q in merge_questions(fix.questions_for_seller) if q.id not in answered]
         changes, dropped = attach_citations(changes, cited_by, gl, rule_fixes)
         guidelines = GuidelinesUsed(status=gl.status, note=gl.note, query=gl.query, rules=gl.rules, parsed_rules=gl.parsed,
                                     rule_fixes=rule_fixes, dropped_citations=dropped,
                                     field_rules=list(gl.fields.values()))
         await self._save(db, {"fix": fix.model_dump(mode="json"), "changes": [c.model_dump() for c in changes],
                               "yes_no": yes_no, "seller_facts": seller_facts,
+                              "open_questions": [q.model_dump() for q in open_qs],
+                              "seller_answers": [a.model_dump() for a in seller_answers],
                               "guidelines": guidelines.model_dump(mode="json")})
         self.ch.publish("fix_ready", {"message": f"Rewrite ready: {len(changes)} proposed changes, "
                                                  f"{len(removed)} claims removed, {len(fix.questions_for_seller)} questions",

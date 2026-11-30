@@ -22,7 +22,7 @@ export function RuleChip({ change, rules }: { change: FixChange; rules: Guidelin
   return (
     <span className="relative inline-flex">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-controls={panel}
-              className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors",
+              className={cn("squish inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
                 open ? "bg-primary text-primary-foreground" : "bg-accent text-accent-foreground hover:bg-primary/15")}>
         <BookCheck className="size-3" /> Amazon rule{cited.length > 1 ? ` ×${cited.length}` : ""}
       </button>

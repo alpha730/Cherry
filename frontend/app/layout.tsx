@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Abril_Fatface, Fraunces, Inter, Space_Grotesk } from "next/font/google";
+import { LiquidGlassFilters } from "@/components/liquid-glass";
 import { ThemeProvider } from "@/components/theme";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
@@ -20,6 +21,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" className={`${inter.variable} ${spaceGrotesk.variable} ${display.variable} ${wordmark.variable}`} suppressHydrationWarning>
       <body className="landing min-h-screen bg-background font-sans text-foreground antialiased">
         <div aria-hidden className="landing-sky" />
+        <LiquidGlassFilters />
         <ThemeProvider>
           {children}
           <Toaster />

@@ -38,23 +38,25 @@ export function AuditTabs({ id, ready = true }: { id: string; ready?: boolean })
   }, [path]);
 
   return (
-    <nav ref={nav} className="glass relative mb-6 flex gap-1 overflow-x-auto rounded-xl border border-border px-1">
+    <nav ref={nav} className="glass-liquid relative isolate mb-6 flex gap-1 overflow-x-auto rounded-xl border border-border p-1">
       {tabs.map((t, i) => {
         const active = path === t.href;
         const disabled = !ready && i > 0;
         return disabled ? (
-          <span key={t.href} className="shrink-0 px-3 py-2.5 text-sm text-muted-foreground">{t.label}</span>
+          <span key={t.href} className="shrink-0 px-3 py-2 text-sm text-muted-foreground">{t.label}</span>
         ) : (
           <Link key={t.href} href={t.href} data-active={active}
-                className={cn("shrink-0 px-3 py-2.5 text-sm transition-colors duration-200",
+                className={cn("squish relative z-10 shrink-0 rounded-lg px-3 py-2 text-sm",
                   active ? "font-medium text-foreground" : "text-ink-2 hover:text-foreground")}>
             {t.label}
           </Link>
         );
       })}
       {bar && (
-        <span aria-hidden className={cn("pointer-events-none absolute bottom-0 h-0.5 rounded-full bg-primary",
-                                        bar.animate && "transition-[left,width] duration-[250ms] ease-[cubic-bezier(.2,.8,.2,1)]")}
+        /* the indicator is a small drop of glass: it stretches while it slides and settles with a spring */
+        <span aria-hidden
+              className={cn("tab-drop pointer-events-none absolute inset-y-1 z-0 rounded-lg",
+                            bar.animate && "tab-drop-move")}
               style={{ left: bar.left, width: bar.width }} />
       )}
     </nav>

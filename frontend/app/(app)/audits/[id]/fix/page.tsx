@@ -2,10 +2,12 @@
 
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Check, ClipboardCopy, Loader2, Sparkles, X } from "lucide-react";
+import { Check, ClipboardCopy, Loader2, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { AuditTabs } from "@/components/audit-tabs";
+import { GlassCard } from "@/components/glass";
 import { RuleChip } from "@/components/rule-chip";
+import { type AnswerBody, ProvidedChip, SellerQuestions } from "@/components/seller-questions";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, accessToken, api, backendUrl } from "@/lib/api";
@@ -98,10 +100,11 @@ export default function FixPage() {
     } catch (e) { toast.error((e as Error).message); }
   }
 
-  async function answer(qid: string, value: "yes" | "no") {
+  async function save(body: AnswerBody): Promise<boolean> {
     try {
-      setFix(await api<FixResult>(`/audits/${id}/fix/answers`, { method: "POST", body: JSON.stringify({ answers: { [qid]: value } }) }));
-    } catch (e) { toast.error((e as Error).message); }
+      setFix(await api<FixResult>(`/audits/${id}/fix/answers`, { method: "POST", body: JSON.stringify(body) }));
+      return true;
+    } catch (e) { toast.error((e as Error).message); return false; }
   }
 
   async function copy() {
@@ -156,9 +159,9 @@ export default function FixPage() {
                 return (
                   <div key={c.id} id={`change-${c.id}`} className={cn("rounded-xl border glass-card p-4", on ? "border-success/40" : "border-border")}>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="flex flex-wrap items-center gap-2 text-sm font-medium">{c.label}<RuleChip change={c} rules={fix.guidelines?.rules ?? []} /></span>
+                      <span className="flex flex-wrap items-center gap-2 text-sm font-medium">{c.label}<RuleChip change={c} rules={fix.guidelines?.rules ?? []} />{c.provided_by_seller && <ProvidedChip />}</span>
                       <button onClick={() => toggle(c)}
-                              className={cn("inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium",
+                              className={cn("squish inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium",
                                 on ? "bg-success-bg text-success" : "bg-muted text-ink-2 hover:text-foreground")}>
                         {on ? <><Check className="size-3.5" /> Accepted</> : <><X className="size-3.5" /> Not accepted</>}
                       </button>
@@ -173,44 +176,7 @@ export default function FixPage() {
             </div>
           </section>
 
-          {(fix.yes_no.length > 0 || fix.fix.questions_for_seller.length > 0) && (
-            <section className="rounded-xl border border-warning/30 bg-warning-bg p-4">
-              <h2 className="flex items-center gap-2 font-heading text-lg font-semibold text-warning"><AlertTriangle className="size-4" /> Needs your confirmation</h2>
-              {fix.yes_no.length > 0 && (
-                <>
-                  <p className="mt-2 text-sm font-medium">We left these out because your product data and USP don&apos;t state them. Are they true?</p>
-                  <ul className="mt-2 space-y-2">
-                    {fix.yes_no.map((q) => (
-                      <li key={q.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 text-sm">
-                        <span>“{q.claim}”</span>
-                        <span className="flex gap-1">
-                          {(["yes", "no"] as const).map((v) => (
-                            <button key={v} onClick={() => answer(q.id, v)}
-                                    className={cn("rounded-full px-3 py-0.5 text-xs font-medium capitalize",
-                                      q.answer === v ? (v === "yes" ? "bg-success text-white" : "bg-ink-2 text-white") : "bg-muted text-ink-2 hover:text-foreground")}>
-                              {v}
-                            </button>
-                          ))}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  {fix.seller_facts.length > 0 && (
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-                      <span className="text-ink-2">{fix.seller_facts.length} fact{fix.seller_facts.length > 1 ? "s" : ""} confirmed by you will be used like your USP.</span>
-                      <Button className="h-8 px-3" onClick={generate}><Sparkles className="size-4" /> Regenerate with your answers</Button>
-                    </div>
-                  )}
-                </>
-              )}
-              {fix.fix.questions_for_seller.length > 0 && (
-                <>
-                  <p className="mt-3 text-sm font-medium">Questions for you:</p>
-                  <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm">{fix.fix.questions_for_seller.map((q, i) => <li key={i}>{q}</li>)}</ul>
-                </>
-              )}
-            </section>
-          )}
+          <SellerQuestions fix={fix} save={save} regenerate={generate} />
 
           {fix.fix.advice.length > 0 && (
             <section>
@@ -256,7 +222,7 @@ function Headline({ fix }: { fix: FixResult }) {
   const tone = h.verdict === "fix_better" ? "text-success" : h.verdict === "fix_worse" ? "text-primary" : "text-ink-2";
   return (
     <section className="space-y-4">
-      <div className="rounded-xl border border-primary/30 glass-card p-5">
+      <GlassCard liquid className="border-primary/30 p-5">
         <p className="text-xs font-medium uppercase tracking-wide text-primary">Same buyers, same test · fixed listing vs your current listing</p>
         {h.held_out_n > 0 && (
           <p className="mt-2 font-heading text-2xl font-bold">
@@ -271,7 +237,7 @@ function Headline({ fix }: { fix: FixResult }) {
           </span>
         </p>
         <p className="mt-2 text-xs text-muted-foreground">Each buyer decided {h.votes_per_buyer} times between its own top 3 (exactly as fetched) and the listing; ≥2 of {h.votes_per_buyer} votes count. When the first 2 votes agree on the pick and the shortlist, the third is not asked (shown as &ldquo;2 of 2 agreed&rdquo;). Hover the dots for each buyer&apos;s votes. Held-out buyers were not used to write the fix.</p>
-      </div>
+      </GlassCard>
       <div className="rounded-xl border border-border glass-card p-4 text-sm">
         <p className="text-xs font-medium uppercase tracking-wide text-ink-2">Live → projected (mostly from being seen)</p>
         <p className="mt-1 text-ink-2">

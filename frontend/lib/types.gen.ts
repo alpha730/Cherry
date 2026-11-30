@@ -289,6 +289,7 @@ export type After = string;
 export type RuleIds = string[];
 export type RuleNote = string | null;
 export type RuleQuote = string | null;
+export type ProvidedBySeller = boolean;
 export type Changes = FixChange[];
 export type N = number;
 export type Shortlist1 = number;
@@ -371,12 +372,25 @@ export type Question = string;
 export type Answer1 = ("yes" | "no") | null;
 export type YesNo = YesNoQuestion[];
 export type SellerFacts = string[];
+export type Id6 = string;
+export type Topic = string | null;
+export type Question1 = string;
+export type Kind = "text" | "number";
+export type AskedAs = string[];
+export type Answer2 = string | null;
+export type Skipped = boolean;
+export type OpenQuestions = OpenQuestion[];
+export type Id7 = string;
+export type Topic1 = string | null;
+export type Question2 = string;
+export type Value3 = string;
+export type SellerAnswers = SellerAnswer[];
 export type AcceptedChanges = string[];
 export type AcceptedText = string;
 export type Accepted = string[];
 export type TrackedProductId2 = string;
 export type AuditId1 = string;
-export type Kind = string;
+export type Kind1 = string;
 export type CreatedAt2 = string;
 export type CherryScore1 = number;
 export type Discovery1 = number;
@@ -1033,6 +1047,8 @@ export interface FixResult {
   missed_matched_after: MissedMatchedAfter;
   yes_no: YesNo;
   seller_facts: SellerFacts;
+  open_questions: OpenQuestions;
+  seller_answers: SellerAnswers;
   accepted_changes: AcceptedChanges;
   accepted_text: AcceptedText;
 }
@@ -1058,6 +1074,7 @@ export interface FixChange {
   rule_ids: RuleIds;
   rule_note: RuleNote;
   rule_quote: RuleQuote;
+  provided_by_seller: ProvidedBySeller;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
@@ -1201,6 +1218,33 @@ export interface YesNoQuestion {
   answer: Answer1;
 }
 /**
+ * A question for the seller, one per attribute (duplicates merged). Answered by typing; never guessed.
+ *
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "OpenQuestion".
+ */
+export interface OpenQuestion {
+  id: Id6;
+  topic: Topic;
+  question: Question1;
+  kind: Kind;
+  asked_as: AskedAs;
+  answer: Answer2;
+  skipped: Skipped;
+}
+/**
+ * A typed answer, kept per audit and used by the next fix as a seller-provided fact (like a Yes).
+ *
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "SellerAnswer".
+ */
+export interface SellerAnswer {
+  id: Id7;
+  topic: Topic1;
+  question: Question2;
+  value: Value3;
+}
+/**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
  * via the `definition` "FixAccept".
  */
@@ -1213,9 +1257,17 @@ export interface FixAccept {
  */
 export interface YesNoAnswers {
   answers: Answers;
+  values: Values;
+  skip: Skip;
 }
 export interface Answers {
   [k: string]: "yes" | "no";
+}
+export interface Values {
+  [k: string]: string | null;
+}
+export interface Skip {
+  [k: string]: boolean;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
@@ -1232,7 +1284,7 @@ export interface HistoryOut {
  */
 export interface HistoryPoint {
   audit_id: AuditId1;
-  kind: Kind;
+  kind: Kind1;
   created_at: CreatedAt2;
   cherry_score: CherryScore1;
   discovery: Discovery1;

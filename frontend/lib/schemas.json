@@ -1152,6 +1152,11 @@
           ],
           "default": null,
           "title": "Rule Quote"
+        },
+        "provided_by_seller": {
+          "default": false,
+          "title": "Provided By Seller",
+          "type": "boolean"
         }
       },
       "required": [
@@ -1161,7 +1166,8 @@
         "after",
         "rule_ids",
         "rule_note",
-        "rule_quote"
+        "rule_quote",
+        "provided_by_seller"
       ],
       "title": "FixChange",
       "type": "object"
@@ -1397,6 +1403,20 @@
           "title": "Seller Facts",
           "type": "array"
         },
+        "open_questions": {
+          "items": {
+            "$ref": "#/$defs/OpenQuestion"
+          },
+          "title": "Open Questions",
+          "type": "array"
+        },
+        "seller_answers": {
+          "items": {
+            "$ref": "#/$defs/SellerAnswer"
+          },
+          "title": "Seller Answers",
+          "type": "array"
+        },
         "accepted_changes": {
           "items": {
             "type": "string"
@@ -1434,6 +1454,8 @@
         "missed_matched_after",
         "yes_no",
         "seller_facts",
+        "open_questions",
+        "seller_answers",
         "accepted_changes",
         "accepted_text"
       ],
@@ -2083,6 +2105,75 @@
         "exhausted_until"
       ],
       "title": "ModelQuota",
+      "type": "object"
+    },
+    "OpenQuestion": {
+      "description": "A question for the seller, one per attribute (duplicates merged). Answered by typing; never guessed.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "topic": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Topic"
+        },
+        "question": {
+          "title": "Question",
+          "type": "string"
+        },
+        "kind": {
+          "default": "text",
+          "enum": [
+            "text",
+            "number"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "asked_as": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Asked As",
+          "type": "array"
+        },
+        "answer": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Answer"
+        },
+        "skipped": {
+          "default": false,
+          "title": "Skipped",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "topic",
+        "question",
+        "kind",
+        "asked_as",
+        "answer",
+        "skipped"
+      ],
+      "title": "OpenQuestion",
       "type": "object"
     },
     "ParsedRule": {
@@ -3520,6 +3611,43 @@
       "title": "SearchResult",
       "type": "object"
     },
+    "SellerAnswer": {
+      "description": "A typed answer, kept per audit and used by the next fix as a seller-provided fact (like a Yes).",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "topic": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Topic"
+        },
+        "question": {
+          "title": "Question",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "topic",
+        "question",
+        "value"
+      ],
+      "title": "SellerAnswer",
+      "type": "object"
+    },
     "ShoppingResult": {
       "description": "One item of Google Shopping `shopping_results[]`.\nNOTE: Scrapingdog's extracted_price is wrong for Indian thousands separators\n(\"\u20b936,047\" -> 36.047), so price is parsed from the `price` string instead.",
       "properties": {
@@ -4205,13 +4333,36 @@
           },
           "title": "Answers",
           "type": "object"
+        },
+        "values": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Values",
+          "type": "object"
+        },
+        "skip": {
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "title": "Skip",
+          "type": "object"
         }
       },
-      "required": [
-        "answers"
-      ],
       "title": "YesNoAnswers",
-      "type": "object"
+      "type": "object",
+      "required": [
+        "answers",
+        "values",
+        "skip"
+      ]
     },
     "YesNoQuestion": {
       "properties": {

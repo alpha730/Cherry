@@ -15,6 +15,8 @@ export type {
   FixResult,
   GuidelineRule,
   GuidelinesUsed,
+  OpenQuestion,
+  SellerAnswer,
   RuleFix,
   SplitRates,
   EngineStatus,

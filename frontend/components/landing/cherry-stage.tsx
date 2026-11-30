@@ -26,7 +26,7 @@ function canRun3D() {
 }
 
 /** Sticky visual for the scroll story: the 3D cherry when the device can afford it, else the static pictures. */
-export function CherryStage({ found, score }: { found: number; score: number }) {
+export function CherryStage() {
   const box = useRef<HTMLDivElement>(null);
   const signal = useRef<StageSignal>({ c: 0, raw: 0, px: 0, py: 0 });
   const [three, setThree] = useState(false);
@@ -87,11 +87,11 @@ export function CherryStage({ found, score }: { found: number; score: number }) 
   return (
     <div ref={box} className="relative h-full w-full">
       {three ? (
-        <div className="absolute inset-0"><CherryCanvas signal={signal} found={found} score={score} active={onScreen} /></div>
+        <div className="absolute inset-0"><CherryCanvas signal={signal} active={onScreen} /></div>
       ) : (
         <div className={cn("absolute inset-y-0 flex items-center justify-center p-12 transition-[left,right] duration-500",
                            story < 0 ? "inset-x-0" : "left-1/2 right-0")}>
-          <StageArt key={stage} stage={Math.max(0, story)} found={found} score={score} className="rise-in h-auto w-full max-w-md text-foreground" />
+          <StageArt key={stage} stage={Math.max(0, story)} className="rise-in h-auto w-full max-w-md text-foreground" />
         </div>
       )}
       <ol className={cn("pointer-events-auto absolute bottom-8 right-6 flex flex-col items-end gap-1.5 text-xs transition-opacity duration-300",

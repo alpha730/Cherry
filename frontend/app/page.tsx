@@ -1,14 +1,16 @@
-import { ArrowRight, Link2 } from "lucide-react";
+import {
+  ArrowRight, BadgeCheck, Bot, CheckCircle2, CircleHelp, FileText, Link2, ListChecks, MousePointerClick, PackageCheck,
+  Search, ShieldCheck, ShoppingBag, Sparkles, Store, Users,
+} from "lucide-react";
 import { Logo } from "@/components/logo";
 import { TopCards } from "@/components/landing/droplets";
 import { AuthCta } from "@/components/landing/auth-cta";
 import { CherryStage } from "@/components/landing/cherry-stage";
 import { StageArt } from "@/components/landing/stage-art";
-import example from "@/content/example-audit.json";
 import { cn } from "@/lib/utils";
 
-// Static page: no API, Supabase or Scrapingdog calls. Every number below is copied from ONE real
-// finished audit (content/example-audit.json, audit f435531d) and labelled as such.
+// Static page: no API, Supabase or Scrapingdog calls, and no audit results. Each stage shows what the feature does,
+// with small mockups that use placeholder text ("Your product") and no real numbers.
 export const metadata = {
   title: "Cherry: will AI shopping agents pick your product?",
   description: "Cherry sends AI buyers to shop your Amazon.in category on live web data, shows why they pass you over, and rewrites your listing.",
@@ -16,45 +18,46 @@ export const metadata = {
 
 // Fonts (Fraunces, Abril Fatface) and the cherry sky are loaded once in app/layout.tsx for the whole site.
 
-const ex = example;
-const s = ex.score;
-const n = s.n_agents;
-const inr = (v: number | null | undefined) => (v == null ? "—" : `₹${v.toLocaleString("en-IN")}`);
-const API_NAMES: Record<string, string> = {
-  amazon_product: "Amazon product pages",
-  amazon_search: "Amazon search results",
-  google_shopping: "Google Shopping",
-  google_ai_mode: "Google AI Mode",
-  chatgpt: "ChatGPT (via Scrapingdog)",
-};
-const byApi = Object.entries(ex.scrapingdog.by_api).sort((a, b) => b[1].calls - a[1].calls);
-const firstCall = Math.min(...ex.scrapingdog.call_ids);
-const lastCall = Math.max(...ex.scrapingdog.call_ids);
-const chatgpt = ex.real_ai.engines.find((e) => e.engine === "chatgpt");
-const aiMode = ex.real_ai.engines.find((e) => e.engine === "ai_mode");
-const listingFixable = ex.reasons.filter((r) => r.fixable_by === "listing");
-const businessFixes = ex.reasons.filter((r) => r.fixable_by !== "listing");
-const shortTitle = ex.product.title.split("(")[0].trim();
-
 const btn = "inline-flex h-11 items-center gap-2 rounded-full px-5 text-[15px] font-medium transition-[transform,background-color,box-shadow] duration-200 ease-out";
 const primaryBtn = cn(btn, "bg-primary text-primary-foreground shadow-[0_8px_24px_-10px_var(--primary)] hover:-translate-y-0.5 hover:bg-primary/90");
 
-function Label() {
-  return <p className="mt-4 text-xs text-muted-foreground">{ex.label}</p>;
+/** A grey placeholder line standing in for text (mockups never show real data). */
+function Line({ w = "w-full", className }: { w?: string; className?: string }) {
+  return <span aria-hidden className={cn("block h-2 rounded-full bg-foreground/12", w, className)} />;
+}
+
+function Chip({ children, tone = "muted" }: { children: React.ReactNode; tone?: "muted" | "good" | "warn" | "primary" }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+      tone === "good" ? "bg-success-bg text-success" : tone === "warn" ? "bg-warning-bg text-warning"
+        : tone === "primary" ? "bg-accent text-accent-foreground" : "bg-muted text-ink-2")}>
+      {children}
+    </span>
+  );
 }
 
 function Stage({ i, eyebrow, title, children, art }: { i: number; eyebrow: string; title: string; children: React.ReactNode; art?: boolean }) {
   return (
     <article data-stage={i + 1} className="relative z-20 flex flex-col justify-center py-14 md:min-h-screen md:py-24">
-      {art !== false && (
-        <StageArt stage={i} found={s.discovered_n} score={s.cherry_score} className="mx-auto mb-6 h-auto w-48 text-foreground md:hidden" />
-      )}
+      {art !== false && <StageArt stage={i} className="mx-auto mb-6 h-auto w-48 text-foreground md:hidden" />}
       <p className="font-heading text-xs font-medium uppercase tracking-[0.18em] text-primary">{String(i + 1).padStart(2, "0")} · {eyebrow}</p>
       <h2 className="mt-3 font-serif text-[38px] font-bold leading-[1.04] tracking-[-0.025em] md:text-[52px]">{title}</h2>
       <div className="mt-5 max-w-xl text-[16px] leading-relaxed text-ink-2">{children}</div>
     </article>
   );
 }
+
+const SOURCES = [
+  { icon: ShoppingBag, name: "Amazon product pages", what: "Your listing and every product a buyer opens" },
+  { icon: Search, name: "Amazon search", what: "What each buyer sees when they search" },
+  { icon: Store, name: "Google Shopping", what: "Prices across stores" },
+  { icon: Sparkles, name: "Google AI Mode", what: "What a real AI assistant recommends" },
+];
+const STEPS = [
+  { icon: Search, label: "Search" },
+  { icon: ListChecks, label: "Shortlist" },
+  { icon: MousePointerClick, label: "Pick" },
+];
 
 export default function Landing() {
   return (
@@ -64,12 +67,12 @@ export default function Landing() {
       <main id="story" data-story className="relative">
         {/* full-bleed 3D layer: pinned while the story scrolls over it (desktop only) */}
         <div className="pointer-events-none sticky top-0 z-10 -mb-[100svh] hidden h-[100svh] md:block">
-          <CherryStage found={s.discovered_n} score={s.cherry_score} />
+          <CherryStage />
         </div>
 
         {/* HERO: the wordmark, with the seed resting in front of it */}
         <section data-stage={0} className="relative flex min-h-[100svh] flex-col items-center justify-center px-4 pb-10 pt-24 text-center md:pt-16">
-          <StageArt stage={0} found={s.discovered_n} score={s.cherry_score} className="relative z-20 mx-auto mb-2 h-auto w-32 text-foreground md:hidden" />
+          <StageArt stage={0} className="relative z-20 mx-auto mb-2 h-auto w-32 text-foreground md:hidden" />
           <p className="relative z-20 rounded-full bg-white/35 px-3 py-1 text-xs font-medium text-accent-foreground backdrop-blur-sm dark:bg-white/10">For Amazon.in sellers</p>
           <h1 className="relative z-0 mt-2 select-none font-wordmark text-[24vw] uppercase leading-[0.86] tracking-[-0.01em] text-[var(--wordmark)] md:text-[clamp(96px,17vw,300px)]">
             Cherry
@@ -83,7 +86,7 @@ export default function Landing() {
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <AuthCta className={primaryBtn}>Audit your product <ArrowRight className="size-4" /></AuthCta>
-              <a href="#seed" className={cn(btn, "droplet text-foreground")}>See a real audit</a>
+              <a href="#seed" className={cn(btn, "droplet text-foreground")}>See how it works</a>
             </div>
           </div>
         </section>
@@ -91,119 +94,113 @@ export default function Landing() {
         <div className="mx-auto max-w-6xl px-4 md:px-8">
          <div className="min-w-0 md:w-1/2 md:pr-6">
           {/* 1. SEED */}
-          <Stage i={0} eyebrow="Seed" title="A seller plants a question.">
+          <Stage i={0} eyebrow="Seed" title="Ask why AI doesn't pick you.">
             <span id="seed" className="block scroll-mt-24" />
-            <p>The seller pastes one Amazon.in link and asks what every small brand wonders.</p>
+            <p>Paste one Amazon.in link to your product and ask the question every small brand has.</p>
             <div className="glass mt-5 rounded-2xl border border-border p-4">
-              <div className="flex items-center gap-2 rounded-lg border border-input bg-background/60 px-3 py-2 font-mono text-[13px] text-ink-2">
-                <Link2 className="size-4 shrink-0 text-muted-foreground" />
-                <span className="truncate">amazon.in/dp/{ex.product.asin}</span>
+              <div className="flex items-center gap-2 rounded-lg border border-input bg-background/60 px-3 py-2 text-[13px] text-muted-foreground">
+                <Link2 className="size-4 shrink-0" />
+                <span className="truncate font-mono">amazon.in/dp/your-product</span>
               </div>
               <p className="mt-3 font-serif text-2xl font-semibold italic leading-snug text-foreground">&ldquo;Why don&apos;t AI shopping agents pick my product?&rdquo;</p>
-              <p className="mt-3 text-sm text-ink-2">
-                <span className="font-medium text-foreground">{shortTitle}</span> · {inr(ex.product.price)} · {ex.product.rating}★ · {ex.product.image_count} image{ex.product.image_count === 1 ? "" : "s"}
-              </p>
+              <div className="mt-3 flex flex-wrap gap-1.5"><Chip tone="primary">Your product</Chip><Chip>Your category</Chip><Chip>Your USP (optional)</Chip></div>
             </div>
-            <Label />
           </Stage>
 
           {/* 2. ROOTS */}
-          <Stage i={1} eyebrow="Roots" title="We dig into real web data.">
-            <p>Every fact comes from live pages fetched through Scrapingdog: Amazon product pages and search results, Google Shopping and Google AI Mode. No guesses, no sample data.</p>
-            <div className="glass-card mt-5 rounded-2xl border border-border p-4">
-              <ul className="divide-y divide-border text-sm">
-                {byApi.map(([api, v]) => (
-                  <li key={api} className="flex items-center justify-between gap-3 py-2">
-                    <span className="min-w-0 truncate text-foreground">{API_NAMES[api] ?? api}</span>
-                    <span className="shrink-0 tabular-nums text-ink-2">{v.calls} call{v.calls === 1 ? "" : "s"}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-3 border-t border-border pt-3 text-sm text-ink-2">
-                <b className="font-heading tabular-nums text-foreground">{ex.scrapingdog.calls}</b> calls,{" "}
-                <b className="font-heading tabular-nums text-foreground">{ex.scrapingdog.cached}</b> served from cache,{" "}
-                <b className="font-heading tabular-nums text-foreground">{ex.scrapingdog.credits}</b> Scrapingdog credits for this audit.
-              </p>
-            </div>
-            <Label />
-          </Stage>
-
-          {/* 3. BLOSSOM */}
-          <Stage i={2} eyebrow="Blossom" title={`${n} AI buyers go shopping.`}>
-            <p>Each buyer persona has a budget, priorities and deal-breakers. They search Amazon.in in their own words, shortlist three and pick one, the way AI shopping agents do.</p>
-            <ul className="glass-card mt-5 divide-y divide-border rounded-2xl border border-border px-4 text-sm">
-              {ex.buyers.map((b) => (
-                <li key={b.persona_id} className="flex items-baseline justify-between gap-3 py-2">
-                  <span className="min-w-0">
-                    <span className="font-medium text-foreground">{b.name}</span>{" "}
-                    <span className="block truncate text-ink-2 sm:inline">&ldquo;{b.query}&rdquo;</span>
-                  </span>
-                  <span className="shrink-0 tabular-nums text-muted-foreground">{b.budget_inr ? `≤ ${inr(b.budget_inr)}` : ""}</span>
+          <Stage i={1} eyebrow="Roots" title="Real web data, not guesses.">
+            <p>Every fact comes from live pages fetched through Scrapingdog. No sample data.</p>
+            <ul className="glass-card mt-5 grid gap-2 rounded-2xl border border-border p-3 sm:grid-cols-2">
+              {SOURCES.map(({ icon: Icon, name, what }) => (
+                <li key={name} className="flex gap-3 rounded-xl bg-background/40 p-3">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground"><Icon className="size-4" /></span>
+                  <span className="min-w-0 text-sm"><span className="block font-medium text-foreground">{name}</span><span className="block text-ink-2">{what}</span></span>
                 </li>
               ))}
             </ul>
-            <Label />
+            <p className="mt-3 text-xs text-muted-foreground">Fetched through Scrapingdog.</p>
+          </Stage>
+
+          {/* 3. BLOSSOM */}
+          <Stage i={2} eyebrow="Blossom" title="8 AI buyers go shopping.">
+            <p>Each buyer has a budget, priorities and deal-breakers. They search Amazon.in in their own words, shortlist a few products and pick one, the way AI shopping agents do.</p>
+            <div className="glass-card mt-5 rounded-2xl border border-border p-4">
+              <div className="flex flex-wrap gap-2" role="img" aria-label="Eight AI buyers">
+                {Array.from({ length: 8 }, (_, i) => (
+                  <span key={i} className="flex size-9 items-center justify-center rounded-full bg-accent text-accent-foreground"><Bot className="size-4" /></span>
+                ))}
+              </div>
+              <ol className="mt-4 grid grid-cols-3 gap-2 text-center text-sm">
+                {STEPS.map(({ icon: Icon, label }) => (
+                  <li key={label} className="rounded-xl bg-background/40 p-3">
+                    <Icon className="mx-auto size-5 text-primary" />
+                    <span className="mt-1 block font-medium text-foreground">{label}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
           </Stage>
 
           {/* 4. FRUIT */}
-          <Stage i={3} eyebrow="Fruit" title="Picked, or passed over.">
-            <p>Cherry counts how many buyers found the product, shortlisted it and picked it. Then it asks real Google AI Mode the same questions.</p>
-            <div className="glass-card mt-5 space-y-3 rounded-2xl border border-border p-4 text-sm">
-              {[
-                ["Found it in their own search", s.discovered_n],
-                ["Put it in their top 3", s.shortlisted_n],
-                ["Picked it", s.picked_n],
-              ].map(([label, v]) => (
-                <div key={label as string}>
-                  <div className="flex justify-between"><span className="text-foreground">{label}</span><span className="tabular-nums text-ink-2">{v} of {n}</span></div>
-                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${((v as number) / n) * 100}%` }} /></div>
+          <Stage i={3} eyebrow="Fruit" title="Found, shortlisted, picked?">
+            <p>See whether the buyers found your product, put it on their shortlist and picked it, and what real Google AI says when asked the same questions.</p>
+            <div className="glass-card mt-5 space-y-2 rounded-2xl border border-border p-4 text-sm">
+              {["Found in their own search", "On their shortlist", "Picked"].map((label) => (
+                <div key={label} className="flex items-center justify-between gap-3 rounded-xl bg-background/40 px-3 py-2">
+                  <span className="text-foreground">{label}</span>
+                  <Chip><CircleHelp className="size-3" /> Your result</Chip>
                 </div>
               ))}
-              <p className="border-t border-border pt-3 text-ink-2">
-                Google AI Mode named the product in <b className="text-foreground">{s.real_ai_mentions} of {aiMode?.answered ?? s.real_ai_answers}</b> answers.
-                {chatgpt && !chatgpt.available && " ChatGPT returned no answer for this audit, so it was left out rather than guessed."}
-              </p>
+              <div className="rounded-xl bg-background/40 p-3">
+                <p className="flex items-center gap-2 font-medium text-foreground"><Sparkles className="size-4 text-primary" /> Google AI Mode</p>
+                <p className="mt-1 text-ink-2">Does the answer name <span className="font-medium text-foreground">Your product</span>?</p>
+                <div className="mt-2 space-y-1.5"><Line /><Line w="w-4/5" /></div>
+              </div>
             </div>
-            <Label />
           </Stage>
 
           {/* 5. HARVEST */}
-          <Stage i={4} eyebrow="Harvest" title="The Cherry Score.">
-            <p>One score out of 100, and the reasons you lost. Every number traces back to the Scrapingdog call it came from.</p>
+          <Stage i={4} eyebrow="Harvest" title="Your Cherry Score, and why you lost.">
+            <p>One score out of 100 and the reasons buyers passed you over. Every number links to the exact data it came from.</p>
             <div className="glass-card mt-5 rounded-2xl border border-border p-4">
-              <div className="flex items-end gap-3">
-                <span className="font-heading text-6xl font-bold leading-none tracking-tight text-primary tabular-nums">{Math.round(s.cherry_score)}</span>
-                <span className="pb-1 text-sm text-muted-foreground">out of 100</span>
+              <div className="flex items-center gap-4">
+                <span className="flex size-16 shrink-0 items-center justify-center rounded-full border-4 border-primary/40 font-heading text-lg font-bold text-primary">?</span>
+                <span className="text-sm"><span className="block font-medium text-foreground">Cherry Score</span><span className="block text-ink-2">Your score, out of 100</span></span>
               </div>
               <p className="mt-4 text-xs font-medium uppercase tracking-wide text-muted-foreground">Why you lost</p>
               <ul className="mt-2 space-y-2 text-sm">
-                {ex.reasons.map((r) => (
-                  <li key={r.reason} className="rounded-lg bg-muted px-3 py-2">
-                    <span className="text-foreground">{r.reason}</span>
-                    <span className={cn("ml-2 rounded-full px-2 py-0.5 text-[11px] font-medium",
-                      r.fixable_by === "listing" ? "bg-success-bg text-success" : "bg-warning-bg text-warning")}>
-                      {r.fixable_by === "listing" ? "Listing fix" : "Business"}
-                    </span>
+                {([["Listing fix", "good"], ["Business", "warn"]] as const).map(([tag, tone]) => (
+                  <li key={tag} className="rounded-xl bg-background/40 px-3 py-2.5">
+                    <div className="flex items-center justify-between gap-2"><Line w="w-2/3" /><Chip tone={tone}>{tag}</Chip></div>
+                    <p className="mt-2 flex items-center gap-1 text-xs text-ink-2"><FileText className="size-3.5" /> Source: the data behind this reason</p>
                   </li>
                 ))}
               </ul>
-              <p className="mt-3 text-xs text-ink-2">Traced to {ex.scrapingdog.calls} logged Scrapingdog calls (#{firstCall}–#{lastCall}).</p>
             </div>
-            <Label />
           </Stage>
 
-          {/* 6. PACKED & SHIPPED */}
-          <Stage i={5} eyebrow="Packed & shipped" title="Your listing, ready to ship.">
-            <p>
-              Cherry rewrites your title and bullets using only facts from your own listing. Then new buyers shop with the rewrite and with the
-              original side by side, so you see the difference before you ship it.
-            </p>
-            <div className="glass-card mt-5 rounded-2xl border border-border p-4 text-sm text-ink-2">
-              In this audit, {listingFixable.length} of {ex.reasons.length} reasons can be fixed in the listing
-              {listingFixable.length ? <> ({listingFixable.map((r) => r.evidence[0]?.label.toLowerCase()).join(", ")})</> : null}.
-              {businessFixes.length > 0 && <> The other {businessFixes.length} ({businessFixes.map((r) => r.evidence[0]?.label).join("; ")}) are business fixes, and Cherry says so instead of writing around them.</>}
+          {/* 6. SHIPPED */}
+          <Stage i={5} eyebrow="Shipped" title="A rewritten listing, ready to ship.">
+            <p>Cherry rewrites your title and bullets using only facts from your listing and what you tell it, following Amazon India&apos;s listing rules. Then the same buyers shop with the rewrite and with your original, side by side.</p>
+            <div className="glass-card mt-5 rounded-2xl border border-border p-4 text-sm">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div className="rounded-xl bg-background/40 p-3">
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">Your title now</p>
+                  <div className="mt-2 space-y-1.5"><Line /><Line w="w-3/4" /></div>
+                </div>
+                <div className="rounded-xl border border-border bg-background/40 p-3">
+                  <p className="text-xs uppercase tracking-wide text-muted-foreground">Rewritten</p>
+                  <div className="mt-2 space-y-1.5"><Line className="bg-success/30" /><Line w="w-2/3" className="bg-success/30" /></div>
+                </div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                <Chip tone="good"><BadgeCheck className="size-3" /> Only your facts</Chip>
+                <Chip tone="primary"><ShieldCheck className="size-3" /> Amazon India rules</Chip>
+                <Chip><Users className="size-3" /> Tested vs your original</Chip>
+                <Chip><PackageCheck className="size-3" /> Copy and ship</Chip>
+              </div>
+              <p className="mt-3 flex items-center gap-1.5 text-xs text-ink-2"><CheckCircle2 className="size-3.5 text-success" /> Claims your data can&apos;t back up are left out and turned into questions for you.</p>
             </div>
-            <Label />
           </Stage>
           {/* desktop: room for the crate to ship out while the canvas is still pinned */}
           <div aria-hidden className="hidden h-[50vh] md:block" />

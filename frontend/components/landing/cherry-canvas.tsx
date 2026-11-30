@@ -7,8 +7,8 @@
  *   c 1  planted: the pit settles into a clump of soil
  *   c 2  the shell cracks, roots reach down, a sprout rises with two seed leaves
  *   c 3  the stem climbs, true leaves unfurl, a bud swells and opens into the blossom (8 AI buyers arrive)
- *   c 4  petals drift away, tiny green fruit set and swell, ripening green → yellow → red (found buyers turn red)
- *   c 5  harvest: the plant falls away, the ripe pair glows inside the Cherry Score ring
+ *   c 4  petals drift away, tiny green fruit set and swell, ripening green → yellow → red (a few buyers turn red)
+ *   c 5  harvest: the plant falls away, the ripe pair glows inside a score ring
  *   c 6  packed into a crate, then shipped out
  * Ambient feel: warm studio image lighting, a golden glow behind the plant, drifting pollen and soft light shafts.
  * The scroll position arrives through a ref and is damped per frame; nothing re-renders React per frame.
@@ -279,7 +279,10 @@ function Atmosphere({ signal }: { signal: React.RefObject<StageSignal> }) {
   );
 }
 
-function Model({ signal, found, score }: { signal: React.RefObject<StageSignal>; found: number; score: number }) {
+// Illustration only (no audit data): a few buyers light up at the fruit stage; the score ring is a full circle.
+const LIT_BUYERS = 3;
+
+function Model({ signal }: { signal: React.RefObject<StageSignal> }) {
   const root = useRef<THREE.Group>(null!);
   const plant = useRef<THREE.Group>(null!);
   const plantMats = useRef<THREE.Material[]>([]);
@@ -335,10 +338,10 @@ function Model({ signal, found, score }: { signal: React.RefObject<StageSignal>;
       stamen: new THREE.CylinderGeometry(0.004, 0.004, 0.16, 6),
       anther: new THREE.SphereGeometry(0.014, 12, 8),
       ringTrack: new THREE.TorusGeometry(1.3, 0.012, 12, 160),
-      ringArc: new THREE.TorusGeometry(1.3, 0.045, 20, 96, Math.max(0.04, (Math.min(100, score) / 100) * Math.PI * 2)),
+      ringArc: new THREE.TorusGeometry(1.3, 0.045, 20, 96, Math.PI * 2),
       plane: new THREE.PlaneGeometry(1, 1),
     };
-  }, [score]);
+  }, []);
 
   const tex = useMemo(() => {
     const wood = canvasTexture(512, 64, (x) => {
@@ -477,11 +480,11 @@ function Model({ signal, found, score }: { signal: React.RefObject<StageSignal>;
     plantMats.current.forEach((m) => { m.opacity = 1 - gone; });
     plant.current.visible = gone < 0.999;
 
-    // 8 AI buyers circle the blossom; at the fruit, the ones that found the product turn red and come closer
+    // 8 AI buyers circle the blossom; at the fruit, a few (illustration) turn red and come closer
     const show = sm(2.72, 3.0, c) * (1 - sm(4.05, 4.45, c));
     const judge = sm(3.45, 3.95, c);
     buyers.current.forEach((b, i) => {
-      const isFound = i < found;
+      const isFound = i < LIT_BUYERS;
       const a = (i / 8) * Math.PI * 2 + time * 0.22;
       const r = lerp(1.45, isFound ? 1.0 : 1.75, judge);
       b.position.set(Math.cos(a) * r, lerp(TOP.y, 0.55, judge) + Math.sin(a * 2 + time) * 0.06, Math.sin(a) * r);
@@ -643,8 +646,7 @@ function Model({ signal, found, score }: { signal: React.RefObject<StageSignal>;
   );
 }
 
-export default function CherryCanvas({ signal, found, score, active }:
-  { signal: React.RefObject<StageSignal>; found: number; score: number; active: boolean }) {
+export default function CherryCanvas({ signal, active }: { signal: React.RefObject<StageSignal>; active: boolean }) {
   return (
     <Canvas frameloop={active ? "always" : "never"} dpr={[1, 2]} camera={{ fov: 35, position: [0, 0, 4], near: 0.1, far: 50 }}
             gl={{ antialias: true, alpha: true, powerPreference: "high-performance", toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.0 }}
@@ -654,7 +656,7 @@ export default function CherryCanvas({ signal, found, score, active }:
       <directionalLight position={[-3, 3, -4]} intensity={2.2} color="#ffc861" />
       <directionalLight position={[-4, 1, 3]} intensity={0.5} color="#ffd9e4" />
       <Atmosphere signal={signal} />
-      <Model signal={signal} found={found} score={score} />
+      <Model signal={signal} />
     </Canvas>
   );
 }

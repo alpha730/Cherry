@@ -1,7 +1,7 @@
 /**
  * Static stage pictures: the fallback for phones, low-end devices and prefers-reduced-motion
  * (and what shows while the 3D scene loads). Plain inline SVG, no JS, no network.
- * `found` and `score` come from the example audit, so the pictures show the same numbers as the text.
+ * Illustration only: no audit data. A few buyers light up at the fruit stage and the score ring is a full circle.
  */
 const STEM = "#4d7c0f";
 const LEAF = "#65a30d";
@@ -24,12 +24,14 @@ function Cherries({ y = 0, ripe = true }: { y?: number; ripe?: boolean }) {
   );
 }
 
-function Dots({ found, cy = 112, r = 92, judged = false }: { found: number; cy?: number; r?: number; judged?: boolean }) {
+const LIT_BUYERS = 3;
+
+function Dots({ cy = 112, r = 92, judged = false }: { cy?: number; r?: number; judged?: boolean }) {
   return (
     <g>
       {Array.from({ length: 8 }, (_, i) => {
         const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
-        const hit = judged && i < found;
+        const hit = judged && i < LIT_BUYERS;
         const rr = judged ? (hit ? r - 14 : r + 6) : r;
         return <circle key={i} cx={120 + Math.cos(a) * rr} cy={cy + Math.sin(a) * rr * 0.62} r={hit ? 7 : 6}
                        fill={judged ? (hit ? "var(--primary)" : GREY) : GREY} opacity={judged && !hit ? 0.55 : 1} />;
@@ -38,8 +40,8 @@ function Dots({ found, cy = 112, r = 92, judged = false }: { found: number; cy?:
   );
 }
 
-export function StageArt({ stage, found, score, className = "" }: { stage: number; found: number; score: number; className?: string }) {
-  const arc = Math.max(0.01, Math.min(1, score / 100));
+export function StageArt({ stage, className = "" }: { stage: number; className?: string }) {
+  const arc = 1; // a full ring: decoration, not a score
   const R = 92, C = 2 * Math.PI * R;
   return (
     <svg viewBox="0 0 240 240" className={className} role="img" aria-label={LABELS[stage]}>
@@ -74,10 +76,10 @@ export function StageArt({ stage, found, score, className = "" }: { stage: numbe
                      transform={`rotate(${i * 72} 120 112)`} />
           ))}
           <circle cx="120" cy="112" r="10" fill="#facc15" />
-          <Dots found={found} />
+          <Dots />
         </g>
       )}
-      {stage === 3 && (<g><Cherries y={6} /><Dots found={found} cy={150} judged /></g>)}
+      {stage === 3 && (<g><Cherries y={6} /><Dots cy={150} judged /></g>)}
       {stage === 4 && (
         <g>
           <circle cx="120" cy="124" r={R} fill="none" stroke={GREY} strokeOpacity=".35" strokeWidth="3" />
@@ -104,7 +106,7 @@ export const LABELS = [
   "A cherry seed: the seller's question",
   "Roots reaching four web data sources",
   "A blossom with eight AI buyers around it",
-  "Two cherries; the buyers that found the product turn red",
-  "Ripe cherries inside the Cherry Score ring",
+  "Two cherries; buyers that find the product light up",
+  "Ripe cherries inside a score ring",
   "Cherries packed in a crate, shipping out",
 ];

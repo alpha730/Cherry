@@ -68,7 +68,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* desktop sidebar: one liquid-glass container (the tab bar's recipe), the selected link is the glowing pill */}
       <aside className="sticky top-0 hidden h-screen w-60 shrink-0 p-4 md:block">
         <div className="glass-liquid flex h-full flex-col gap-1 rounded-2xl border border-border p-2">
-          <Droplet href="/products" label="Cherry home" inBar className="h-12 self-start px-3"><Logo className="text-lg" /></Droplet>
+          <Droplet href="/" label="Cherry home" inBar className="h-12 self-start px-3"><Logo className="text-lg" /></Droplet>
           <nav className="mt-4 flex flex-col gap-1">
             {NAV.map(({ href, label, icon: Icon }) => {
               const active = pathname === href || pathname.startsWith(`${href}/`);
@@ -86,7 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="relative z-30 px-3 pb-1 pt-3 md:px-8 md:pt-4">
           {/* top bar: the same liquid container; counter, theme toggle and account are items in it */}
           <div className="glass-liquid flex flex-wrap items-center gap-1 rounded-2xl border border-border p-1.5">
-          <Droplet href="/products" label="Cherry home" inBar className="h-10 px-3 md:hidden"><Logo className="text-lg" /></Droplet>
+          <Droplet href="/" label="Cherry home" inBar className="h-10 px-3 md:hidden"><Logo className="text-lg" /></Droplet>
           <div className="ml-auto flex items-center gap-1">
             {usage && (
               <span title={`Resets on ${usage.resets_on}`} className={cn("liquid-item hidden h-9 items-center rounded-xl px-3 text-xs sm:inline-flex",

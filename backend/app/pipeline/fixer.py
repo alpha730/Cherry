@@ -19,6 +19,8 @@ from datetime import UTC, datetime
 
 from app.core.config import get_settings, route_for_buyer_agent
 from app.core.supabase import get_service_client
+from app.guidelines.retrieve import Retrieval, retrieve
+from app.guidelines.rules import enforce, violations
 from app.llm.router import LLMAllFailed, LLMRouter, data_block, get_router
 from app.pipeline import events
 from app.pipeline.scoring import is_spec_key
@@ -31,12 +33,15 @@ from app.schemas.analysis import (
     FixChange,
     FixerOutput,
     FixResult,
+    GuidelinesUsed,
     Headline,
     ListingFix,
     QueryOutcome,
     Reason,
     RemovedClaim,
     RerunDecision,
+    RuleCitationLLM,
+    RuleFix,
     ScoreRates,
     SearchMatch,
     SplitRates,
@@ -81,7 +86,11 @@ safety, protect, protection, guarantee or guaranteed unless that exact phrase is
 "Safety Lock" feature).
 - missed_search_key_terms: buyer searches that did not find this product. Cover those key terms in the title or
   search_terms ONLY where they are true for this product (supported by the product data or USP). The winners' titles/bullets are for structure
-reference only: never copy their text or claims."""
+reference only: never copy their text or claims.
+- amazon_rules: official Amazon listing rules, each with an "id". Follow them. In rule_citations give one entry per
+  change you made ("title", "bullet:1".."bullet:5", "search_terms") with the IDs of the rules that change follows;
+  use only IDs from amazon_rules, and [] when no rule applies. Never break a rule (length limits, no ALL CAPS, no
+  promotional words). If amazon_rules is empty, return rule_citations = []."""
 
 VERIFIER_SYSTEM = """Split the rewritten title and each bullet into atomic factual claims (a spec, a number, a
 feature, a material, a use case, an included item). For each claim give: location ("title" or "bullet:<i>"),
@@ -348,6 +357,43 @@ def accepted_text(orig_title: str, orig_bullets: list[str], changes: list[FixCha
     return "\n".join(lines)
 
 
+def _change_id(llm_change: str) -> str | None:
+    """LLM uses 1-based bullets ("bullet:1"); FixChange ids are 0-based ("bullet:0")."""
+    c = llm_change.strip().lower().replace(" ", "")
+    if c in ("title", "search_terms"):
+        return c
+    m = re.fullmatch(r"bullet:?(\d+)", c)
+    return f"bullet:{int(m.group(1)) - 1}" if m and int(m.group(1)) >= 1 else None
+
+
+def attach_citations(changes: list[FixChange], citations: list[RuleCitationLLM], gl: Retrieval,
+                     rule_fixes: list[RuleFix]) -> tuple[list[FixChange], list[str]]:
+    """Every change cites retrieved rule IDs or is marked "no rule found". IDs the LLM cited that were not in the
+    retrieved set are dropped (returned for the record). Rules that code enforced on a field are cited too."""
+    valid = gl.ids
+    cited: dict[str, list[str]] = {}
+    dropped: list[str] = []
+    for c in citations:
+        cid = _change_id(c.change)
+        for rid in c.rule_ids:
+            if rid in valid and cid:
+                cited.setdefault(cid, []).append(rid)
+            elif rid not in valid:
+                dropped.append(rid)
+    for rf in rule_fixes:
+        cid = _change_id(rf.field)
+        if cid and rf.rule_id in valid:
+            cited.setdefault(cid, []).append(rf.rule_id)
+    out = []
+    for ch in changes:
+        ids = list(dict.fromkeys(cited.get(ch.id, [])))
+        note = None if ids else ("no rule found" if gl.status == "loaded" else "guidelines not loaded")
+        out.append(ch.model_copy(update={"rule_ids": ids, "rule_note": note}))
+    if dropped:
+        log.info("dropped %d citation(s) of rule IDs that were not retrieved: %s", len(dropped), sorted(set(dropped)))
+    return out, list(dict.fromkeys(dropped))
+
+
 class FixRun:
     def __init__(self, audit_id: str, user_id: str, router: LLMRouter | None = None) -> None:
         self.audit_id, self.user_id = audit_id, user_id
@@ -423,6 +469,10 @@ class FixRun:
         lost_train = [q.query for q in per_query if q.outcome != "won" and
                       next((p.split for p in personas if p.persona_id == q.persona_id), "") == "train"]
         listing_reasons = [r.reason for r in reasons if r.fixable_by == "listing"]
+        # Amazon guideline chunks (Postgres full-text search; never scrapes during a fix)
+        self.step("fix_step", "Looking up Amazon's listing rules")
+        gl = await retrieve(seller.product_category, ["title", "bullets", "description"], [r.reason for r in reasons])
+        rules_block = [{"id": r.id, "region": r.region, "heading": r.heading, "text": r.body[:1500]} for r in gl.rules]
         user = "\n".join([
             data_block("current_listing", json.dumps({"title": seller.title, "bullets": seller.bullets,
                                                       "product_information": seller.product_information,
@@ -435,10 +485,12 @@ class FixRun:
                                                               for q in missed], ensure_ascii=False)),
             data_block("winners_reference_only", json.dumps([{"title": products[w].title, "bullets": products[w].bullets[:5]}
                                                              for w in winners[:4]], ensure_ascii=False)),
+            data_block("amazon_rules", json.dumps(rules_block, ensure_ascii=False)),
         ])
         out, _ = await self.router.run_structured("fixer", FIXER_SYSTEM, user, FixerOutput, max_output_tokens=4000,
                                                   temperature=0.4, audit_id=self.audit_id, user_id=self.user_id)
         removed: list[RemovedClaim] = []
+        cited_by = out.rule_citations
         questions = list(out.questions_for_seller)
         title = out.title.strip()[:200]
         bullets = [b.strip() for b in out.bullets if b.strip()][:5]
@@ -492,6 +544,7 @@ class FixRun:
                 FixerOutput, max_output_tokens=4000, temperature=0.3, audit_id=self.audit_id, user_id=self.user_id)
             title = redo.title.strip()[:200] or title
             bullets = [x.strip() for x in redo.bullets if x.strip()][:5] or bullets
+            cited_by = redo.rule_citations or cited_by
             for c in claims:
                 if not c.supported and c.text.strip():
                     removed.append(RemovedClaim(location=c.location, text=c.text, why="no source in your product data or USP; rewritten without it"))
@@ -537,6 +590,15 @@ class FixRun:
             terms.append(t.strip().lower())
         terms = list(dict.fromkeys(x for x in terms if x))[:10]
 
+        # ---------------------------------------------------------------- 3b) Amazon rules (parsed from the guideline text)
+        title, bullets, rule_fixes = enforce(title, bullets, gl.parsed, allowed)
+        bullets = [b for b in bullets if len(b) >= 25]
+        left = violations(title, bullets, gl.parsed, allowed)
+        if left:  # enforce() should leave nothing; never publish a rewrite that breaks a retrieved rule
+            log.warning("fix %s: %d rule violation(s) left after enforcement; keeping the current title/bullets",
+                        self.audit_id, len(left))
+            title, bullets = seller.title, list(seller.bullets)
+
         yes_no = []
         for rc in removed:  # every claim we removed for lack of a source becomes a yes/no question for the seller
             if rc.why.startswith("no source") and rc.text.strip():
@@ -546,8 +608,12 @@ class FixRun:
         fix = ListingFix(title=title, bullets=bullets, attributes=attrs, search_terms=terms, advice=advice_cards(rows),
                          removed_claims=removed, questions_for_seller=list(dict.fromkeys(questions)), claims=claims)
         changes = build_changes(seller.title, seller.bullets, fix)
+        changes, dropped = attach_citations(changes, cited_by, gl, rule_fixes)
+        guidelines = GuidelinesUsed(status=gl.status, note=gl.note, query=gl.query, rules=gl.rules, parsed_rules=gl.parsed,
+                                    rule_fixes=rule_fixes, dropped_citations=dropped)
         await self._save(db, {"fix": fix.model_dump(mode="json"), "changes": [c.model_dump() for c in changes],
-                              "yes_no": yes_no, "seller_facts": seller_facts})
+                              "yes_no": yes_no, "seller_facts": seller_facts,
+                              "guidelines": guidelines.model_dump(mode="json")})
         self.ch.publish("fix_ready", {"message": f"Rewrite ready: {len(changes)} proposed changes, "
                                                  f"{len(removed)} claims removed, {len(fix.questions_for_seller)} questions",
                                       "changes": len(changes)})

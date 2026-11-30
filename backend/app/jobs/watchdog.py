@@ -243,6 +243,16 @@ async def tick(source: str = "scheduler") -> list[dict]:
             except Exception as e:
                 log.exception("watchdog tick failed for %s", tid)
                 results.append({"tracked_product_id": tid, "status": "failed", "error": f"{type(e).__name__}"})
+        # Amazon guidelines: re-ingested at most once a week (no-op while fresh); never blocks the watchdog
+        try:
+            from app.guidelines.ingest import refresh_if_stale
+            rep = await refresh_if_stale()
+            done = [x for x in rep.sources if x.status == "ingested"]
+            if done:
+                results.append({"kind": "guidelines", "status": "ingested", "sources": [x.key for x in done],
+                                "chunks": sum(x.chunks for x in done), "credits": rep.credits})
+        except Exception as e:
+            log.warning("guideline refresh skipped: %s", type(e).__name__)
     finally:
         TICK_STATE.update(running=False, finished_at=datetime.now(UTC).isoformat())
     log.info("watchdog tick (%s): %d run(s)", source, len(results))

@@ -114,6 +114,23 @@ After a fix, the re-run gives *projected* shortlist and pick rates for the fixed
 unchanged listing; discovery and real AI stay at their live values, because they can only change once Amazon and the
 AI assistants see the new listing.
 
+## Amazon guidelines in the Fix step
+
+The fixer follows official, public Amazon listing rules. `scripts/ingest_guidelines.py` fetches the pages in
+`config.guideline_sources` **only through Scrapingdog**, cleans them to text and stores ~300–500-token chunks
+(section heading, source URL, fetch date, region IN/US) in `guideline_chunks`. A source is re-ingested at most once a
+week (the daily watchdog checks; inside that window a cached fetch is reused at 0 credits); a fix never scrapes.
+
+- **Retrieval:** Postgres full-text search (`tsvector` + `ts_rank`, function `search_guidelines`): no LLM tokens, no
+  embeddings. Query = product category + the fields being fixed + the "why you lost" reasons; top 5, India rules
+  ranked above US ones.
+- **Citations:** every change cites rule chunk IDs or says "no rule found"; cited IDs that were not retrieved are
+  dropped in code.
+- **Hard rules** (title length, no ALL CAPS, promotional words, bullet count/length) are parsed from the fetched text,
+  never hardcoded, and enforced in code; a rule that cannot be parsed is skipped and logged. If IN and US text
+  disagree, the IN rule is used and the US one is shown as a note.
+- **Fallback:** with no guidelines loaded the Fix step works as before and says "guidelines not loaded".
+
 ## Evaluation results
 
 The evaluation (`backend/eval/run_eval.py`) picks a golden set by code from live searches in three categories
@@ -133,6 +150,8 @@ cp .env.example .env            # then fill in the values
 
 # 2. database: run in the Supabase SQL editor, in order
 #    backend/supabase/migrations/0001_tables.sql, 0002_security.sql, 0003_phase4.sql
+#    and 0004_guidelines.sql (Amazon listing guidelines for the Fix step), then once:
+#    backend/.venv/Scripts/python.exe backend/scripts/ingest_guidelines.py
 
 # 3. backend
 cd backend

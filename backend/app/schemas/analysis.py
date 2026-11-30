@@ -162,6 +162,49 @@ class FixChange(BaseModel):
     label: str
     before: str | None = None
     after: str
+    rule_ids: list[str] = Field(default_factory=list)  # Amazon guideline chunk IDs this change follows (verified in code)
+    rule_note: str | None = None  # "no rule found" / "guidelines not loaded" when rule_ids is empty
+
+
+class GuidelineRule(BaseModel):
+    """One retrieved chunk of a public, official Amazon page (fetched via Scrapingdog)."""
+    id: str
+    region: Literal["IN", "US"]
+    heading: str
+    body: str
+    source_url: str
+    source_title: str | None = None
+    fetched_at: str
+    us_note: str | None = None  # when a US rule disagrees with the IN rule used
+
+
+class ParsedRule(BaseModel):
+    """A hard rule parsed from guideline text (never hardcoded), e.g. title_max_chars = 200."""
+    key: Literal["title_max_chars", "bullet_max_chars", "bullet_max_count", "description_max_chars", "no_all_caps",
+                 "banned_words"]
+    value: int | bool | list[str]
+    region: Literal["IN", "US"]
+    chunk_id: str
+    evidence: str  # the sentence it was parsed from
+    us_note: str | None = None
+
+
+class RuleFix(BaseModel):
+    """A change code made so the rewrite obeys a parsed rule."""
+    field: str  # "title" | "bullet:<n>"
+    rule_id: str
+    rule: str
+    action: str
+
+
+class GuidelinesUsed(BaseModel):
+    status: Literal["loaded", "not_loaded"]
+    note: str | None = None
+    query: str = ""
+    rules: list[GuidelineRule] = Field(default_factory=list)  # the top retrieved chunks given to the fixer
+    parsed_rules: list[ParsedRule] = Field(default_factory=list)
+    rule_fixes: list[RuleFix] = Field(default_factory=list)
+    dropped_citations: list[str] = Field(default_factory=list)  # IDs the LLM cited that were not retrieved
 
 
 class RerunDecision(BaseModel):
@@ -241,6 +284,7 @@ class FixResult(BaseModel):
     decisions: list[RerunDecision] = Field(default_factory=list)
     headline: Headline | None = None
     search_match: list[SearchMatch] = Field(default_factory=list)  # missed searches only
+    guidelines: GuidelinesUsed | None = None  # Amazon rules used by the fixer (None for fixes made before this feature)
     missed_searches: int = 0
     missed_matched_before: int = 0
     missed_matched_after: int = 0
@@ -277,12 +321,18 @@ class FixAttributeLLM(_Strict):
     source: str
 
 
+class RuleCitationLLM(_Strict):
+    change: str  # "title" | "bullet:1".."bullet:5" | "search_terms"
+    rule_ids: list[str]  # IDs from amazon_rules; [] when no rule applies
+
+
 class FixerOutput(_Strict):
     title: str
     bullets: list[str]
     attributes: list[FixAttributeLLM]
     search_terms: list[str]
     questions_for_seller: list[str]
+    rule_citations: list[RuleCitationLLM] = Field(default_factory=list)
 
 
 class ClaimLLM(_Strict):

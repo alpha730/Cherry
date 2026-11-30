@@ -283,6 +283,8 @@ export type Id3 = string;
 export type Label1 = string;
 export type Before = string | null;
 export type After = string;
+export type RuleIds = string[];
+export type RuleNote = string | null;
 export type Changes = FixChange[];
 export type N = number;
 export type Shortlist1 = number;
@@ -320,10 +322,41 @@ export type MatchedAfter = string[];
 export type MatchesBefore = boolean;
 export type MatchesAfter = boolean;
 export type SearchMatch = SearchMatch1[];
+export type Status4 = "loaded" | "not_loaded";
+export type Note = string | null;
+export type Query5 = string;
+export type Id4 = string;
+export type Region = "IN" | "US";
+export type Heading = string;
+export type Body1 = string;
+export type SourceUrl = string;
+export type SourceTitle = string | null;
+export type FetchedAt1 = string;
+export type UsNote = string | null;
+export type Rules = GuidelineRule[];
+export type Key2 =
+  | "title_max_chars"
+  | "bullet_max_chars"
+  | "bullet_max_count"
+  | "description_max_chars"
+  | "no_all_caps"
+  | "banned_words";
+export type Value2 = number | boolean | string[];
+export type Region1 = "IN" | "US";
+export type ChunkId = string;
+export type Evidence2 = string;
+export type UsNote1 = string | null;
+export type ParsedRules = ParsedRule[];
+export type Field1 = string;
+export type RuleId = string;
+export type Rule = string;
+export type Action = string;
+export type RuleFixes = RuleFix[];
+export type DroppedCitations = string[];
 export type MissedSearches = number;
 export type MissedMatchedBefore = number;
 export type MissedMatchedAfter = number;
-export type Id4 = string;
+export type Id5 = string;
 export type Claim1 = string;
 export type Question = string;
 export type Answer1 = ("yes" | "no") | null;
@@ -984,6 +1017,7 @@ export interface FixResult {
   decisions: Decisions;
   headline: Headline | null;
   search_match: SearchMatch;
+  guidelines: GuidelinesUsed | null;
   missed_searches: MissedSearches;
   missed_matched_before: MissedMatchedBefore;
   missed_matched_after: MissedMatchedAfter;
@@ -1001,6 +1035,8 @@ export interface FixChange {
   label: Label1;
   before: Before;
   after: After;
+  rule_ids: RuleIds;
+  rule_note: RuleNote;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
@@ -1067,10 +1103,65 @@ export interface SearchMatch1 {
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "GuidelinesUsed".
+ */
+export interface GuidelinesUsed {
+  status: Status4;
+  note: Note;
+  query: Query5;
+  rules: Rules;
+  parsed_rules: ParsedRules;
+  rule_fixes: RuleFixes;
+  dropped_citations: DroppedCitations;
+}
+/**
+ * One retrieved chunk of a public, official Amazon page (fetched via Scrapingdog).
+ *
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "GuidelineRule".
+ */
+export interface GuidelineRule {
+  id: Id4;
+  region: Region;
+  heading: Heading;
+  body: Body1;
+  source_url: SourceUrl;
+  source_title: SourceTitle;
+  fetched_at: FetchedAt1;
+  us_note: UsNote;
+}
+/**
+ * A hard rule parsed from guideline text (never hardcoded), e.g. title_max_chars = 200.
+ *
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "ParsedRule".
+ */
+export interface ParsedRule {
+  key: Key2;
+  value: Value2;
+  region: Region1;
+  chunk_id: ChunkId;
+  evidence: Evidence2;
+  us_note: UsNote1;
+}
+/**
+ * A change code made so the rewrite obeys a parsed rule.
+ *
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "RuleFix".
+ */
+export interface RuleFix {
+  field: Field1;
+  rule_id: RuleId;
+  rule: Rule;
+  action: Action;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
  * via the `definition` "YesNoQuestion".
  */
 export interface YesNoQuestion {
-  id: Id4;
+  id: Id5;
   claim: Claim1;
   question: Question;
   answer: Answer1;

@@ -2,6 +2,14 @@
 
 Schema, contract and architecture changes. Newest first.
 
+## 2026-12-01 — Amazon guideline RAG for the Fix step (branch guideline-rag)
+- New table `guideline_chunks` + function `search_guidelines` (migration `0004_guidelines.sql`; service role only, RLS on).
+- Sources (public, official, no login; probed 2026-12-01): sell.amazon.in "list your products" and aboutamazon.in "how to start
+  selling". Seller Central help pages (IN and US) returned only the site shell; the "Building your detail page" PDF returned binary.
+- `FixChange.rule_ids` / `rule_note`, `FixResult.guidelines` (retrieved rules, parsed rules, code rule-fixes, dropped citations);
+  `FixerOutput.rule_citations`.
+- Credit table: a JS-rendered scrape (`dynamic=true`) is logged as 10 credits (was 1).
+
 ## 2026-11-30 — Phase 5 start
 - Landing page v1 saved on branch landing-v1, not merged.
 - Deploy: backend on Render free (`render.yaml`), frontend on Vercel. Daily watchdog triggered by a GitHub Actions cron calling `POST /internal/watchdog` (header `X-Watchdog-Token`); every due job is claimed with one conditional DB update, so the cron and APScheduler never double-run.

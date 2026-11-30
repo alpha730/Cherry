@@ -1,6 +1,8 @@
 """Raw Scrapingdog JSON -> Cherry schemas, using the field names confirmed live (verify_apis.py)."""
 import re
 from datetime import UTC, datetime
+
+from app.core.config import get_settings
 from typing import Any
 
 from app.schemas.product import (
@@ -162,14 +164,29 @@ def compact_from_snapshot(p: ProductSnapshot, organic_position: int | None = Non
                          key_bullets=[b[:bullet_chars] for b in p.bullets[:bullets]])
 
 
-def market_context(raw: dict, query: str, api_call_id: int | None = None, top: int = 8) -> MarketContext:
+def category_words(category: str) -> list[str]:
+    return [w for w in re.findall(r"[a-z0-9]+", category.lower()) if len(w) > 1]
+
+
+def market_context(raw: dict, query: str, *, words: list[str], amazon_median: int | None,
+                   api_call_id: int | None = None) -> MarketContext:
     import statistics
+    s = get_settings()
     offers = shopping_results(raw)
-    prices = sorted(o.price for o in offers if o.price)
-    q = statistics.quantiles(prices, n=4) if len(prices) >= 2 else None
+    lo = int(round(amazon_median * s.market_band_low)) if amazon_median else None
+    hi = int(round(amazon_median * s.market_band_high)) if amazon_median else None
+    kept = []
+    for o in offers:
+        title = set(re.findall(r"[a-z0-9]+", o.title.lower()))
+        if not o.price or not all(w in title for w in words):
+            continue
+        if lo is not None and not lo <= o.price <= hi:
+            continue
+        kept.append(o.price)
+    kept.sort()
+    q = statistics.quantiles(kept, n=4) if len(kept) >= 2 else None
     return MarketContext(
-        query=query, offer_count=len(offers), priced_count=len(prices),
-        min=prices[0] if prices else None, max=prices[-1] if prices else None,
-        p25=int(round(q[0])) if q else None, median=int(statistics.median(prices)) if prices else None,
-        p75=int(round(q[2])) if q else None,
-        offers=sorted(offers, key=lambda o: o.position or 999)[:top], api_call_id=api_call_id)
+        query=query, offer_count=len(offers), kept_count=len(kept), amazon_median=amazon_median,
+        band_low=lo, band_high=hi, min=kept[0] if kept else None, max=kept[-1] if kept else None,
+        p25=int(round(q[0])) if q else None, median=int(statistics.median(kept)) if kept else None,
+        p75=int(round(q[2])) if q else None, api_call_id=api_call_id)

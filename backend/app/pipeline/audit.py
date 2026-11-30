@@ -2,6 +2,7 @@
 Every step is saved (audits / personas / agent_runs) and published to the audit's SSE channel."""
 import asyncio
 import logging
+import statistics
 import time
 from datetime import UTC, datetime
 
@@ -14,7 +15,7 @@ from app.pipeline.ingest import IngestError, fetch_product
 from app.pipeline.personas import PersonaError, build_personas, category_for, default_price_band
 from app.schemas.agent import AgentStep
 from app.scrapingdog.client import ScrapingdogClient, ScrapingdogError, get_scrapingdog
-from app.scrapingdog.normalize import market_context, search_results
+from app.scrapingdog.normalize import category_words, market_context, search_results
 from app.schemas.product import MarketContext
 
 log = logging.getLogger(__name__)
@@ -48,21 +49,25 @@ class AuditRun:
     async def on_switch(self, frm: str, to: str, reason: str) -> None:
         await self.audit_step(f"switched to backup model {to}", {"from": frm, "to": to, "reason": reason})
 
-    async def _market(self, query: str) -> MarketContext | None:
-        """The audit's ONE shared Google Shopping call (category query). Failure is shown, not hidden."""
+    async def _market(self, query: str, amazon_median: int | None) -> MarketContext | None:
+        """The audit's ONE shared Google Shopping call (category query). Offers are kept only if the title
+        contains the category words and the price is within 0.3x-3x of the Amazon search median."""
         try:
             r = await self.sd.google_shopping(query, audit_id=self.audit_id, user_id=self.user_id)
         except ScrapingdogError as e:
             await self.audit_step(f"Google Shopping unavailable for “{query}” ({e}); agents will use Amazon data only",
                                   {"error": str(e)})
             return None
-        m = market_context(r.data, query, r.api_call_id)
-        if m.priced_count >= 2:
+        m = market_context(r.data, query, words=category_words(query), amazon_median=amazon_median,
+                           api_call_id=r.api_call_id)
+        if m.kept_count >= 2:
             await self.audit_step(
-                f"Google Shopping market for “{query}”: {m.priced_count} priced offers, middle half "
-                f"₹{m.p25:,}–₹{m.p75:,}, median ₹{m.median:,}", {"api_call_id": r.api_call_id, **m.model_dump(exclude={"offers"})})
+                f"Google Shopping: {m.kept_count} of {m.offer_count} offers are comparable “{query}” listings within "
+                f"₹{m.band_low:,}–₹{m.band_high:,}; market range ₹{m.min:,}–₹{m.max:,}, median ₹{m.median:,}",
+                m.model_dump())
         else:
-            await self.audit_step(f"Google Shopping returned no priced offers for “{query}”", {"api_call_id": r.api_call_id})
+            await self.audit_step(f"Google Shopping: only {m.kept_count} of {m.offer_count} offers are comparable "
+                                  f"“{query}” listings; no market range used", m.model_dump())
         return m
 
     async def run(self) -> None:
@@ -98,15 +103,20 @@ class AuditRun:
 
         category, _ = await category_for(self.router, snap, audit_id=self.audit_id, user_id=self.user_id,
                                          on_switch=self.on_switch)
-        # start the single shared Google Shopping call now; agents await it after their own search
-        self.market = asyncio.ensure_future(self._market(category.category))
+        self.category = category
         await db.table("audits").update({"snapshot": snap.model_dump(mode="json"), "checks": checks.model_dump(mode="json"),
                                          "category": category.model_dump()}).eq("id", self.audit_id).execute()
 
+        # Live Amazon search for the category: its organic prices give the median (market filter) and,
+        # when the seller gave none, the price band.
+        r = await self.sd.amazon_search(category.category, audit_id=self.audit_id, user_id=self.user_id)
+        organic = [x.price for x in search_results(r.data) if not x.sponsored and x.price]
+        amazon_median = int(statistics.median(organic)) if organic else None
+        # start the single shared Google Shopping call now; agents await it after their own search
+        self.market = asyncio.ensure_future(self._market(category.category, amazon_median))
+
         lo, hi = t.get("price_min"), t.get("price_max")
         if lo is None or hi is None:
-            r = await self.sd.amazon_search(category.category, audit_id=self.audit_id, user_id=self.user_id)
-            organic = [x.price for x in search_results(r.data) if not x.sponsored and x.price]
             band = default_price_band(organic)
             if not band:
                 raise ValueError(f"Could not derive a price band: Amazon search for “{category.category}” "
@@ -157,7 +167,8 @@ class AuditRun:
             await db.table("agent_runs").update({"steps": steps}).eq("id", row["id"]).execute()
 
         agent = BuyerAgent(index=index, persona=persona, seller=snap, sd=self.sd, router=self.router,
-                           audit_id=self.audit_id, user_id=self.user_id, emit=emit, market=self.market)
+                           audit_id=self.audit_id, user_id=self.user_id, emit=emit, market=self.market,
+                           category=self.category)
         try:
             # no outer timeout: the agent enforces its own LLM-time budget; Scrapingdog calls have their own
             result = await agent.run()

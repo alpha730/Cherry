@@ -111,16 +111,18 @@ def assert_free_openrouter_model(model: str) -> None:
 
 async def call_openrouter(http: httpx.AsyncClient, model: str, messages: Messages, schema: type[BaseModel],
                           max_tokens: int, temperature: float) -> Completion:
-    """Emergency-only fallback. Hard guard: refuses any model id not ending in ':free'.
-    Structured output via strict json_schema; the router's Pydantic validation + repair retry covers the rest."""
+    """Emergency-only last fallback. Hard guard: refuses any model id not ending in ':free' (or outside the
+    allowed families) before sending anything. Structured output via a forced tool call (no strict JSON);
+    the router's Pydantic validation + one repair retry handle the rest."""
     assert_free_openrouter_model(model)
     s = get_settings()
     body = {
         "model": model,
         "messages": messages,
-        "response_format": {"type": "json_schema",
-                            "json_schema": {"name": schema.__name__, "strict": True,
-                                            "schema": openai_strict_schema(schema)}},
+        "tools": [{"type": "function", "function": {
+            "name": "submit_answer", "description": f"Submit the {schema.__name__} answer.",
+            "parameters": openai_strict_schema(schema)}}],
+        "tool_choice": {"type": "function", "function": {"name": "submit_answer"}},
         "max_tokens": max_tokens,
         "temperature": temperature,
         # never let OpenRouter route to a paid variant/provider
@@ -137,11 +139,16 @@ async def call_openrouter(http: httpx.AsyncClient, model: str, messages: Message
         raise ProviderError("openrouter", model, "http", r.status_code, dict(r.headers), r.text[:2000])
     d = r.json()
     if "error" in d:
-        raise ProviderError("openrouter", model, "error body", 502, dict(r.headers), str(d["error"])[:2000])
+        err = d["error"]
+        code = err.get("code") if isinstance(err, dict) else None
+        raise ProviderError("openrouter", model, "error body", code if isinstance(code, int) else 502,
+                            dict(r.headers), str(err)[:2000])
     ch = d["choices"][0]
+    msg = ch.get("message") or {}
+    calls = msg.get("tool_calls") or []
+    text = calls[0]["function"].get("arguments", "") if calls else (msg.get("content") or "")
     u = d.get("usage") or {}
-    return Completion(ch["message"].get("content") or "", u.get("prompt_tokens"), u.get("completion_tokens"),
-                      ch.get("finish_reason"))
+    return Completion(text, u.get("prompt_tokens"), u.get("completion_tokens"), ch.get("finish_reason"))
 
 
 CALLERS = {"groq": call_groq, "gemini": call_gemini, "openrouter": call_openrouter}

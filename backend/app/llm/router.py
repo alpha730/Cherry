@@ -5,6 +5,7 @@ per-(provider, model) limiter -> provider call -> Pydantic validation -> one rep
 output -> on 429 / daily limit / 5xx / timeout / invalid / 4xx move to the next target, reporting the
 switch through `on_switch` so the UI can show "switched to backup model <id>".
 """
+import asyncio
 import json
 import logging
 import time
@@ -45,6 +46,19 @@ class LLMAllFailed(RuntimeError):
 class InvalidOutput(RuntimeError): ...
 
 
+class LLMBudgetExceeded(RuntimeError):
+    """The caller's LLM-time budget ran out. Rate-limiter queue time is never charged."""
+
+
+class LLMBudget:
+    def __init__(self, seconds: float) -> None:
+        self.limit = seconds
+        self.used = 0.0
+
+    def remaining(self) -> float:
+        return self.limit - self.used
+
+
 @dataclass
 class LLMMeta:
     provider: str
@@ -79,7 +93,8 @@ class LLMRouter:
     async def run_structured(self, job: str, system: str, user: str, schema: type[T], *,
                              max_output_tokens: int = 4000, temperature: float = 0.3,
                              audit_id: str | None = None, user_id: str | None = None,
-                             on_switch: OnSwitch | None = None) -> tuple[T, LLMMeta]:
+                             on_switch: OnSwitch | None = None,
+                             budget: LLMBudget | None = None) -> tuple[T, LLMMeta]:
         messages: Messages = [{"role": "system", "content": f"{system}\n\n{SYSTEM_GUARD}"},
                               {"role": "user", "content": user}]
         failures: list[str] = []
@@ -93,7 +108,8 @@ class LLMRouter:
             prev = model
             try:
                 obj, comp, ms = await self._attempt_with_repair(job, provider, model, messages, schema,
-                                                                max_output_tokens, temperature, audit_id, user_id)
+                                                                max_output_tokens, temperature, audit_id, user_id,
+                                                                budget)
                 return obj, LLMMeta(provider, model, ms, comp.tokens_in, comp.tokens_out, switches)
             except DailyLimitReached as e:
                 failures.append(f"{model}: daily limit reached ({e})")
@@ -114,11 +130,11 @@ class LLMRouter:
         raise LLMAllFailed(job, failures)
 
     async def _attempt_with_repair(self, job, provider, model, messages, schema, max_tokens, temperature,
-                                   audit_id, user_id) -> tuple[BaseModel, Completion, int]:
+                                   audit_id, user_id, budget=None) -> tuple[BaseModel, Completion, int]:
         msgs = list(messages)
         for attempt in (1, 2):
             comp, ms = await self._call(job, provider, model, msgs, schema, max_tokens, temperature,
-                                        audit_id, user_id, attempt)
+                                        audit_id, user_id, attempt, budget)
             try:
                 obj = schema.model_validate_json(comp.text)
                 await self._log(job, provider, model, attempt, "ok", ms, comp, msgs, None, audit_id, user_id)
@@ -136,12 +152,23 @@ class LLMRouter:
         raise AssertionError("unreachable")
 
     async def _call(self, job, provider, model, msgs, schema, max_tokens, temperature, audit_id, user_id,
-                    attempt) -> tuple[Completion, int]:
+                    attempt, budget: "LLMBudget | None" = None) -> tuple[Completion, int]:
         est = estimate_tokens("".join(m["content"] for m in msgs), max_tokens)
-        await self.registry.acquire(provider, model, est)
+        await self.registry.acquire(provider, model, est)  # queue time: NOT charged to the budget
+        if budget is not None and budget.remaining() <= 0:
+            self.registry.settle(provider, model, est, 0)
+            raise LLMBudgetExceeded(f"LLM time limit of {budget.limit:.0f}s used up")
         t0 = time.perf_counter()
         try:
-            comp = await self.callers[provider](self.http, model, msgs, schema, max_tokens, temperature)
+            call = self.callers[provider](self.http, model, msgs, schema, max_tokens, temperature)
+            if budget is None:
+                comp = await call
+            else:
+                try:
+                    comp = await asyncio.wait_for(call, timeout=budget.remaining())
+                except TimeoutError:
+                    self.registry.settle(provider, model, est, 0)
+                    raise LLMBudgetExceeded(f"LLM time limit of {budget.limit:.0f}s exceeded")
         except ProviderError as e:
             ms = int((time.perf_counter() - t0) * 1000)
             self.registry.settle(provider, model, est, 0)
@@ -149,6 +176,9 @@ class LLMRouter:
             await self._log(job, provider, model, attempt, status, ms, None, msgs, e.body[:1000] or e.kind,
                             audit_id, user_id)
             raise
+        finally:
+            if budget is not None:
+                budget.used += time.perf_counter() - t0
         ms = int((time.perf_counter() - t0) * 1000)
         actual = (comp.tokens_in or 0) + (comp.tokens_out or 0)
         self.registry.settle(provider, model, est, actual or None)

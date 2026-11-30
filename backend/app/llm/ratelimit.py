@@ -77,7 +77,7 @@ class ModelLimiter:
     def __init__(self, key: Key, limits: ModelLimits) -> None:
         self.key = key
         self.requests = TokenBucket(capacity=limits.rpm, refill_per_s=limits.rpm / 60.0)
-        self.tokens = TokenBucket(capacity=limits.tpm, refill_per_s=limits.tpm / 60.0)
+        self.tokens = TokenBucket(capacity=limits.tpm, refill_per_s=limits.tpm / 60.0) if limits.tpm else None
         self.rpd = limits.rpd
         self._day = _utc_day()
         self._day_count = 0
@@ -93,12 +93,13 @@ class ModelLimiter:
     async def acquire(self, est_tokens: int) -> float:
         self._check_daily()
         waited = await self.requests.take(1)
-        waited += await self.tokens.take(est_tokens)
+        if self.tokens is not None:
+            waited += await self.tokens.take(est_tokens)
         self._day_count += 1
         return waited
 
     def settle(self, est_tokens: int, actual_tokens: int | None) -> None:
-        if actual_tokens is not None:
+        if actual_tokens is not None and self.tokens is not None:
             self.tokens.adjust(actual_tokens - est_tokens)
 
 
@@ -208,7 +209,7 @@ class LimiterRegistry:
         key = (provider, model)
         if key not in self._limiters:
             limits = model_limits(provider, model)
-            if limits is None:
+            if limits is None:  # noqa: SIM102
                 raise RateLimitConfigError(
                     f"no limits for {provider}:{model} in {provider.upper()}_LIMITS "
                     "(use the real limits reported by scripts/verify_apis.py)"

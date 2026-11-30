@@ -5,7 +5,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 Split = Literal["train", "held_out"]
 QueryStyle = Literal["short_keyword", "natural_sentence", "hinglish"]
-StepType = Literal["search", "widen", "shortlist", "inspect", "decide", "head_to_head", "model_switch"]
+StepType = Literal["search", "query_regenerated", "widen", "shortlist", "inspect", "decide", "head_to_head",
+                   "model_switch"]
 Phase = Literal["before", "after"]
 
 
@@ -91,6 +92,10 @@ class PersonaDraft(_Strict):
 
 class PersonaSetOutput(_Strict):
     personas: list[PersonaDraft]
+
+
+class QueryOutput(_Strict):
+    query: str
 
 
 class CategoryOutput(_Strict):

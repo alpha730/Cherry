@@ -31,6 +31,7 @@ def routes(monkeypatch):
         "premium_job": ["gemini:m-premium", "gemini:m-backup"],
     })
     monkeypatch.setattr(s, "llm_premium_targets", ["gemini:m-premium"])
+    monkeypatch.setattr(s, "llm_emergency_target", "")
     monkeypatch.setattr(s, "groq_limits", {"m-primary": ModelLimits(rpm=100, tpm=100_000, rpd=100)})
     monkeypatch.setattr(s, "gemini_limits", {"m-backup": ModelLimits(rpm=100, tpm=100_000, rpd=100),
                                              "m-premium": ModelLimits(rpm=100, tpm=100_000, rpd=100)})
@@ -137,7 +138,32 @@ async def test_openrouter_refuses_paid_model_before_any_request():
     from app.llm.providers import PaidModelRefused, call_openrouter
     sent = []
     http = httpx.AsyncClient(transport=httpx.MockTransport(lambda req: sent.append(req) or httpx.Response(200, json={})))
-    for model in ("qwen/qwen3-235b", "deepseek/deepseek-chat", "qwen/qwen3:free:paid", "nvidia/nemotron-3-ultra:free"):
+    for model in ("qwen/qwen3-235b", "deepseek/deepseek-chat", "qwen/qwen3:free:paid", "google/gemma-4-31b-it:free"):
         with pytest.raises(PaidModelRefused):
             await call_openrouter(http, model, [{"role": "user", "content": "x"}], Out, 10, 0)
     assert sent == []  # nothing ever reached OpenRouter
+
+
+def test_emergency_target_is_last_in_every_route():
+    s = config.get_settings()
+    for job in s.llm_routes:
+        targets = config.route_targets(job)
+        assert targets[-1] == ("openrouter", "nvidia/nemotron-3-ultra-550b-a55b:free")
+        assert sum(p == "openrouter" for p, _ in targets) == 1
+
+
+async def test_budget_excludes_limiter_queue_time(routes, monkeypatch):
+    import asyncio
+    from app.llm.router import LLMBudget, LLMBudgetExceeded
+    r, _ = router_with({"m-primary": ['{"ok": true, "word": "a"}']})
+
+    async def slow_acquire(provider, model, est):
+        await asyncio.sleep(0.3)  # queue wait longer than the whole budget
+        return 0.3
+    monkeypatch.setattr(r.registry, "acquire", slow_acquire)
+    b = LLMBudget(0.2)
+    await r.run_structured("job", "s", "u", Out, budget=b)  # succeeds: queue time not charged
+    assert b.used < 0.2
+    b.used = 0.25
+    with pytest.raises(LLMBudgetExceeded):
+        await r.run_structured("job", "s", "u", Out, budget=b)

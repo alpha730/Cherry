@@ -2,6 +2,13 @@
 
 Schema, contract and architecture changes. Newest first.
 
+## 2026-11-30 — Phase 1 decisions, round 2
+- **OpenRouter emergency fallback wired**: `nvidia/nemotron-3-ultra-550b-a55b:free` is appended LAST to every route (`llm_emergency_target`). Tool-call mode (forced `submit_answer` tool, no strict JSON) + Pydantic repair. Allowed families: qwen, deepseek, nvidia; hard `:free` guard. Live test passed (tool_call, `cost: 0`). OpenRouter returns no rate-limit headers → `OPENROUTER_LIMITS` = rpm 20 (user-given), rpd 50 (`/key` free_model_daily_requests); `tpm` is now optional in `ModelLimits`.
+- **Market context filter**: Google Shopping offers kept only if the title contains every category word AND the price is within 0.3×–3× of the live Amazon category-search median (always fetched now). Agents receive the price range (min/p25/median/p75/max + count) only — no example offers.
+- **Shortlist re-ask**: unknown ASINs → one re-ask with the list, then dropped; none left → agent fails honestly.
+- **Persona queries ≤ 8 words** (`agent_query_max_words`, validated); 0 Amazon results → the query is regenerated once (new `AgentStep.step_type = query_regenerated`), validated, searched again. Every failure path emits a visible step.
+- **LLM budget excludes rate-limiter queue time**: the router charges only provider request time (`LLMBudget`); Scrapingdog time was already excluded.
+
 ## 2026-11-30 — Phase 1 decisions (after the first live audits)
 - **Google Shopping: one shared call per audit** (category query) instead of one per agent. It was 80 of 98 credits and the main latency. New `MarketContext` schema (offer count, min/p25/median/p75/max from parsed `price` strings, top 8 offers) is given to all 8 agents.
 - **Per-agent 60 s limit = LLM time only.** Scrapingdog queue/request time no longer counts; each Scrapingdog call keeps its own 60 s timeout. The outer `asyncio.wait_for` around the agent was removed. `SCRAPINGDOG_CONCURRENCY` stays 5 until the plan's limit is confirmed.

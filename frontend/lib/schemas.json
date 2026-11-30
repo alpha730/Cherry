@@ -56,6 +56,9 @@
     },
     "AuditDetail": {
       "$ref": "#/$defs/AuditDetail"
+    },
+    "MarketContext": {
+      "$ref": "#/$defs/MarketContext"
     }
   },
   "additionalProperties": false,
@@ -213,6 +216,7 @@
         "step_type": {
           "enum": [
             "search",
+            "query_regenerated",
             "widen",
             "shortlist",
             "inspect",
@@ -685,6 +689,138 @@
         "questions_for_seller"
       ],
       "title": "ListingFix",
+      "type": "object"
+    },
+    "MarketContext": {
+      "description": "ONE shared Google Shopping call per audit (category query). Only offers whose title contains the\ncategory words AND whose price is within 0.3x-3x of the live Amazon search median are kept; agents\nreceive the resulting price range only.",
+      "properties": {
+        "query": {
+          "title": "Query",
+          "type": "string"
+        },
+        "offer_count": {
+          "title": "Offer Count",
+          "type": "integer"
+        },
+        "kept_count": {
+          "title": "Kept Count",
+          "type": "integer"
+        },
+        "amazon_median": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Amazon Median"
+        },
+        "band_low": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Band Low"
+        },
+        "band_high": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Band High"
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min"
+        },
+        "p25": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "P25"
+        },
+        "median": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Median"
+        },
+        "p75": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "P75"
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max"
+        },
+        "api_call_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Api Call Id"
+        }
+      },
+      "required": [
+        "query",
+        "offer_count",
+        "kept_count"
+      ],
+      "title": "MarketContext",
       "type": "object"
     },
     "Persona": {

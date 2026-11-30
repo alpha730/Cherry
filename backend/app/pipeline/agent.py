@@ -4,8 +4,10 @@ judges: (a) shortlist, (b) decide, plus (c) head-to-head only when the seller's 
 Rules (Phase 1 spec):
 - Google Shopping is ONE shared call per audit (category query); every agent receives that market
   context. Agents do not call Google Shopping themselves.
-- The per-agent time limit (`agent_timeout_s`) covers LLM time only. Time spent waiting for Scrapingdog
-  (queue + request) does not count; each Scrapingdog call keeps its own 60 s timeout.
+- The per-agent time limit (`agent_timeout_s`) covers LLM time only: provider request time. Scrapingdog time
+  and LLM rate-limiter queue time do not count; each Scrapingdog call keeps its own 60 s timeout.
+- A query with 0 Amazon results is regenerated once (`query_regenerated` step); unknown shortlisted ASINs
+  get one re-ask, then are dropped.
 - Every quoted value must literally occur in the candidate records. If any does not, the agent is
   re-asked once with the list of bad quotes; reasons still unverified are dropped; an agent left with
   zero verified reasons fails (and is excluded from the score).
@@ -21,20 +23,23 @@ from typing import Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from app.core.config import get_settings, route_for_buyer_agent
-from app.llm.router import LLMRouter, data_block
+from app.llm.router import LLMBudget, LLMBudgetExceeded, LLMRouter, data_block
 from app.pipeline.ingest import fetch_product
 from app.schemas.agent import (
     AgentResult,
     AgentStep,
     CandidateReason,
     DecideOutput,
+    CategoryOutput,
     HeadToHeadOutput,
     Persona,
+    QueryOutput,
     ShortlistOutput,
 )
 from app.schemas.product import CompactRecord, MarketContext, ProductSnapshot, SearchResult
 from app.scrapingdog.client import ScrapingdogClient, ScrapingdogError
 from app.scrapingdog.normalize import compact_from_search, compact_from_snapshot, search_results
+from app.pipeline.personas import brand_terms_for, validate_query
 
 Emit = Callable[[AgentStep], Awaitable[None]]
 
@@ -93,8 +98,7 @@ SHORTLIST_SYSTEM = (
     "You are the Indian online shopper described in the persona, shopping on Amazon.in for yourself. "
     "From the Amazon search results, shortlist up to {n} products you would seriously consider, ranked best "
     "first. Respect your budget and deal-breakers. Use only the data given; do not assume facts that are not "
-    "in the records. The Google Shopping market prices are context from other stores and cannot be "
-    "shortlisted. Each reason must cite a concrete value from the record (price, stars, review count, badge)."
+    "in the records. The market price range (from Google Shopping) is context only. Each reason must cite a concrete value from the record (price, stars, review count, badge)."
 )
 
 DECIDE_SYSTEM = (
@@ -111,6 +115,15 @@ H2H_SYSTEM = (
     "copied exactly from the records."
 )
 
+QUERY_SYSTEM = (
+    "You are the Indian online shopper described in the persona. Your Amazon.in search returned no products. "
+    "Write ONE new search query you would type instead: at most {max_words} words, must contain \"{category}\" or "
+    "one of: {keywords}. No brand names."
+)
+
+SHORTLIST_REASK = ("\n\nYour previous answer:\n{prev}\nThese ASINs are NOT in the search results: {bad}. "
+                   "Shortlist only ASINs that appear in amazon_search_results. Return the full answer again.")
+
 REASK = ("\n\nYour previous answer:\n{prev}\nThese quoted_values do NOT appear in the records: {bad}. "
          "Every quoted value must be copied exactly from the record it describes. Return the full answer again.")
 
@@ -118,15 +131,17 @@ REASK = ("\n\nYour previous answer:\n{prev}\nThese quoted_values do NOT appear i
 class BuyerAgent:
     def __init__(self, *, index: int, persona: Persona, seller: ProductSnapshot, sd: ScrapingdogClient,
                  router: LLMRouter, audit_id: str, user_id: str, emit: Emit,
-                 market: "asyncio.Future[MarketContext | None]") -> None:
+                 market: "asyncio.Future[MarketContext | None]", category: CategoryOutput) -> None:
         self.i, self.p, self.seller = index, persona, seller
         self.sd, self.router = sd, router
         self.audit_id, self.user_id = audit_id, user_id
         self._emit = emit
         self.market = market
+        self.category = category
+        self.query = persona.query
+        self.budget = LLMBudget(get_settings().agent_timeout_s)
         self.route = route_for_buyer_agent(index)
         self.models: list[str] = []
-        self.llm_seconds = 0.0
         self.llm_calls = 0
         self.images: dict[str, str | None] = {seller.asin: seller.main_image}
         self.graph = self._build()
@@ -139,23 +154,20 @@ class BuyerAgent:
     async def on_switch(self, frm: str, to: str, reason: str) -> None:
         await self.emit("model_switch", f"switched to backup model {to}", {"from": frm, "to": to, "reason": reason})
 
+    @property
+    def llm_seconds(self) -> float:
+        return self.budget.used
+
     async def llm(self, system: str, user: str, schema, max_tokens: int = 3000):
-        """LLM call charged against this agent's LLM-time budget (Scrapingdog time is not counted)."""
+        """LLM call charged against this agent's LLM-time budget. The router charges provider request time
+        only: rate-limiter queue time and Scrapingdog time are never counted."""
         s = get_settings()
-        remaining = s.agent_timeout_s - self.llm_seconds
-        if remaining <= 0:
-            raise AgentFailed(f"LLM time limit of {s.agent_timeout_s:.0f}s used up")
-        t0 = time.perf_counter()
         try:
-            obj, meta = await asyncio.wait_for(
-                self.router.run_structured(self.route, system, user, schema, max_output_tokens=max_tokens,
-                                           temperature=s.agent_temperature, audit_id=self.audit_id,
-                                           user_id=self.user_id, on_switch=self.on_switch),
-                timeout=remaining)
-        except TimeoutError:
-            raise AgentFailed(f"LLM time limit of {s.agent_timeout_s:.0f}s exceeded")
-        finally:
-            self.llm_seconds += time.perf_counter() - t0
+            obj, meta = await self.router.run_structured(
+                self.route, system, user, schema, max_output_tokens=max_tokens, temperature=s.agent_temperature,
+                audit_id=self.audit_id, user_id=self.user_id, on_switch=self.on_switch, budget=self.budget)
+        except LLMBudgetExceeded as e:
+            raise AgentFailed(str(e))
         self.llm_calls += 1
         self.models.append(f"{meta.provider}:{meta.model}")
         return obj
@@ -164,35 +176,57 @@ class BuyerAgent:
         return data_block("persona", json.dumps({k: getattr(self.p, k) for k in PERSONA_FIELDS}, ensure_ascii=False))
 
     # -------------------------------------------------------------------- nodes
-    async def n_search(self, st: State) -> State:
+    async def _search_once(self, query: str):
         try:
-            r = await self.sd.amazon_search(self.p.query, audit_id=self.audit_id, user_id=self.user_id)
+            r = await self.sd.amazon_search(query, audit_id=self.audit_id, user_id=self.user_id)
         except ScrapingdogError as e:
+            await self.emit("search", f"Amazon Search failed for “{query}”: {e}", {"error": str(e)})
             raise AgentFailed(f"Amazon Search failed: {e}")
-        results = search_results(r.data)
+        return r, search_results(r.data)
+
+    async def n_search(self, st: State) -> State:
+        r, results = await self._search_once(self.query)
         if not results:
-            raise AgentFailed("Amazon Search returned no products for this query")
+            await self.emit("search", f"Searched Amazon.in for “{self.query}”: 0 products",
+                            {"result_count": 0, "api_call_id": r.api_call_id})
+            s = get_settings()
+            system = QUERY_SYSTEM.format(max_words=s.agent_query_max_words, category=self.category.category,
+                                         keywords=", ".join(self.category.seed_keywords))
+            new: QueryOutput = await self.llm(system, self.persona_block() + "\n" + data_block("query_with_no_results", self.query),
+                                              QueryOutput, max_tokens=800)
+            problems = validate_query(new.query, category=self.category, brand_terms=brand_terms_for(self.seller))
+            if problems or new.query.strip().lower() == self.query.strip().lower():
+                raise AgentFailed(f"Amazon returned 0 products and the regenerated query was not usable "
+                                  f"({'; '.join(problems) or 'same query'})")
+            await self.emit("query_regenerated", f"0 results, so the buyer rephrased: “{self.query}” → “{new.query}”",
+                            {"old_query": self.query, "new_query": new.query})
+            self.query = new.query
+            r, results = await self._search_once(self.query)
+            if not results:
+                await self.emit("search", f"Searched Amazon.in for “{self.query}”: 0 products",
+                                {"result_count": 0, "api_call_id": r.api_call_id})
+                raise AgentFailed("Amazon Search returned 0 products for the original and the regenerated query")
         for x in results:
             self.images.setdefault(x.asin, x.image)
         hit = next((x for x in results if x.asin == self.seller.asin), None)
         pos = hit.organic_position if hit else None
         where = (f"your product at organic #{pos}" if hit and pos else
                  "your product only as a sponsored result" if hit else "your product not in the results")
-        await self.emit("search", f"Searched Amazon.in for “{self.p.query}”: {len(results)} products, {where}",
+        await self.emit("search", f"Searched Amazon.in for “{self.query}”: {len(results)} products, {where}",
                         {"result_count": len(results), "discovered": bool(hit), "organic_position": pos,
-                         "cached": r.cached, "api_call_id": r.api_call_id})
+                         "cached": r.cached, "api_call_id": r.api_call_id, "query": self.query})
         return {"search": results, "discovered": hit is not None, "organic_position": pos}
 
     async def n_widen(self, st: State) -> State:
         """Use the audit's single shared Google Shopping result (waiting for it is Scrapingdog time)."""
         m = await asyncio.shield(self.market)
-        if m is None or m.priced_count < 2:
-            await self.emit("widen", "No Google Shopping market prices available; deciding on Amazon results only",
-                            {"market": None})
+        if m is None or m.kept_count < 2:
+            await self.emit("widen", "No comparable Google Shopping prices for this category; deciding on Amazon data only",
+                            {"market": None if m is None else m.model_dump()})
             return {"market": None}
-        await self.emit("widen", f"Compared with Google Shopping: {m.priced_count} offers, middle half "
-                                 f"{_inr(m.p25)}–{_inr(m.p75)}, median {_inr(m.median)}",
-                        {"market_api_call_id": m.api_call_id, "p25": m.p25, "median": m.median, "p75": m.p75})
+        await self.emit("widen", f"Market price range (Google Shopping, {m.kept_count} comparable offers): "
+                                 f"{_inr(m.min)}–{_inr(m.max)}, median {_inr(m.median)}",
+                        {"market": m.model_dump()})
         return {"market": m}
 
     async def n_shortlist(self, st: State) -> State:
@@ -201,22 +235,33 @@ class BuyerAgent:
         parts = [self.persona_block(), data_block("amazon_search_results", json.dumps(records, ensure_ascii=False))]
         m = st.get("market")
         if m:
-            parts.append(data_block("google_shopping_market_prices", json.dumps({
-                "offers_with_price": m.priced_count, "min": m.min, "p25": m.p25, "median": m.median, "p75": m.p75,
-                "max": m.max, "examples": [{"title": o.title[:100], "store": o.source, "price": o.price}
-                                           for o in m.offers]}, ensure_ascii=False)))
-        out: ShortlistOutput = await self.llm(SHORTLIST_SYSTEM.format(n=n), "\n".join(parts), ShortlistOutput)
+            parts.append(data_block("market_price_range_inr", json.dumps(
+                {"comparable_offers": m.kept_count, "min": m.min, "p25": m.p25, "median": m.median, "p75": m.p75,
+                 "max": m.max}, ensure_ascii=False)))
+        user = "\n".join(parts)
+        system = SHORTLIST_SYSTEM.format(n=n)
+        out: ShortlistOutput = await self.llm(system, user, ShortlistOutput)
         valid = {x.asin for x in st["search"]}
-        picked, seen = [], set()
+        unknown = [i.asin for i in out.shortlist if i.asin not in valid]
+        reasked = False
+        if unknown:
+            reasked = True
+            out = await self.llm(system, user + SHORTLIST_REASK.format(
+                prev=out.model_dump_json(), bad=json.dumps(unknown)), ShortlistOutput)
+        picked, seen, dropped = [], set(), []
         for item in out.shortlist:
             if item.asin in valid and item.asin not in seen:
                 picked.append(item.model_dump())
                 seen.add(item.asin)
+            elif item.asin not in valid:
+                dropped.append(item.asin)
         picked = picked[:n]
         if not picked:
-            raise AgentFailed("the model shortlisted no product that was in the search results")
-        await self.emit("shortlist", f"Shortlisted {len(picked)} of {len(st['search'])} within ₹{self.p.budget_inr:,} budget",
-                        {"shortlist": picked, "dropped_invalid": len(out.shortlist) - len(picked)})
+            raise AgentFailed("after one re-ask the shortlist still named no product from the search results")
+        msg = f"Shortlisted {len(picked)} of {len(st['search'])} within ₹{self.p.budget_inr:,} budget"
+        if dropped:
+            msg += f" ({len(dropped)} unknown product{'s' if len(dropped) > 1 else ''} dropped)"
+        await self.emit("shortlist", msg, {"shortlist": picked, "reasked": reasked, "dropped_unknown": dropped})
         return {"shortlist": picked}
 
     async def n_inspect(self, st: State) -> State:

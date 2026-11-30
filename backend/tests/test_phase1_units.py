@@ -69,3 +69,28 @@ def test_reason_ok_requires_all_quotes_in_own_record():
     assert not reason_ok(CandidateReason(asin="A", reason="r", quoted_values=["1599", "999"]), recs)  # 999 is B's
     assert not reason_ok(CandidateReason(asin="A", reason="r", quoted_values=[]), recs)  # must quote something
     assert unverified_quotes(["₹999", "3 jars"], list(recs.values())) == ["3 jars"]
+
+
+def test_market_filter_keeps_category_titles_within_band():
+    from app.scrapingdog.normalize import category_words, market_context
+    raw = {"shopping_results": [
+        {"title": "Bajaj Mixer Grinder 750W", "price": "₹2,499"},
+        {"title": "Prestige Mixer Grinder 3 Jars", "price": "₹3,100"},
+        {"title": "KitchenAid Stand Mixer", "price": "₹36,047"},            # no 'grinder'
+        {"title": "Commercial Mixer Grinder 2HP", "price": "₹18,000"},     # > 3x median
+        {"title": "Mini mixer grinder", "price": "₹400"},                   # < 0.3x median
+    ]}
+    m = market_context(raw, "mixer grinder", words=category_words("mixer grinder"), amazon_median=2000)
+    assert (m.offer_count, m.kept_count, m.band_low, m.band_high) == (5, 2, 600, 6000)
+    assert (m.min, m.max) == (2499, 3100)
+
+
+def test_validate_query_word_limit_brand_category():
+    from app.pipeline.personas import validate_query
+    cat = CategoryOutput(category="pressure cooker", seed_keywords=["cooker", "induction cooker"])
+    assert validate_query("induction pressure cooker 5 litre", category=cat, brand_terms=["pigeon"]) == []
+    probs = " ".join(validate_query("mujhe ek naya induction cooker kharidna hai jo gas par bhi chale",
+                                    category=cat, brand_terms=[]))
+    assert "max 8" in probs
+    assert "brand" in " ".join(validate_query("pigeon cooker", category=cat, brand_terms=["pigeon"]))
+    assert "category" in " ".join(validate_query("cheap kitchen item", category=cat, brand_terms=[]))

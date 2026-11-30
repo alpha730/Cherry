@@ -16,7 +16,7 @@ PROVIDERS = ("groq", "gemini", "openrouter")
 
 class ModelLimits(BaseModel):
     rpm: int = Field(gt=0)
-    tpm: int = Field(gt=0)
+    tpm: int | None = Field(default=None, gt=0)  # None = provider publishes no token limit
     rpd: int | None = Field(default=None, gt=0)
 
 
@@ -105,6 +105,9 @@ class Settings(BaseSettings):
                               "gemini:gemini-3.5-flash-lite"],
         }
     )
+
+    # Emergency-only last fallback appended to EVERY route (free model; hard ':free' guard in providers.py).
+    llm_emergency_target: str = "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free"
     # Full-Flash models with a tiny free daily quota (20 RPD). DEV_MODE strips them from every
     # route so testing never burns that quota; the remaining chain (Flash Lite/Gemma/Groq) is used.
     llm_premium_targets: list[str] = Field(
@@ -121,7 +124,7 @@ class Settings(BaseSettings):
     # OpenRouter limits are per key; keyed by model id for the limiter. Values from verify_apis.py (/key + headers).
     openrouter_limits: dict[str, ModelLimits] = Field(default_factory=dict)
     # Emergency-only OpenRouter models must be ":free" AND from these families.
-    openrouter_allowed_families: list[str] = Field(default_factory=lambda: ["qwen", "deepseek"])
+    openrouter_allowed_families: list[str] = Field(default_factory=lambda: ["qwen", "deepseek", "nvidia"])
 
     # Fallback daily-quota reset (time zone whose midnight resets the daily quota), used only when
     # a daily 429 carries no reset hint. Gemini docs: "RPD quotas reset at midnight Pacific time."
@@ -130,6 +133,9 @@ class Settings(BaseSettings):
 
     # --- Buyer agents (Phase 1): code runs data steps, LLM makes exactly 2 calls per agent
     agent_shortlist_max: int = 5
+    agent_query_max_words: int = 8
+    market_band_low: float = 0.3  # Google Shopping offers kept only within 0.3x-3x of the Amazon search median
+    market_band_high: float = 3.0
     agent_inspect_max: int = 3  # Amazon Product fetched only for the top N ranked shortlisted ASINs
     agent_temperature: float = 0.3
     agent_timeout_s: float = 60.0  # per-agent LLM time only; Scrapingdog wait/request time is not counted
@@ -168,7 +174,9 @@ def route_targets(job: str) -> list[tuple[str, str]]:
     s = get_settings()
     if job not in s.llm_routes:
         raise KeyError(f"no LLM route configured for job {job!r}")
-    targets = s.llm_routes[job]
+    targets = list(s.llm_routes[job])
+    if s.llm_emergency_target and s.llm_emergency_target not in targets:
+        targets.append(s.llm_emergency_target)
     if s.dev_mode:
         targets = [t for t in targets if t not in s.llm_premium_targets]
     if not targets:

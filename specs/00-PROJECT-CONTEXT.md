@@ -123,7 +123,7 @@ Cerebras was dropped (it requires a payment method) and GitHub Models was retire
 | Fixer (`fixer`) | `gemini-4-hydrogen` (responseSchema) | Flash Lite → Gemma | Writing quality |
 | Claim verifier, brand-mention confirm | Groq `openai/gpt-oss-120b` | Gemma → 3.5 Flash Lite | Independent from fixer's provider |
 
-**OpenRouter — emergency-only, last in every chain (not yet wired).** Only model ids ending in `:free` from the allowed families (`openrouter_allowed_families`, default Qwen + DeepSeek) may be called; `call_openrouter` refuses anything else before sending a request, and requests set `provider.allow_fallbacks=false`. Live check 2026-11-30: 10 `:free` models exist, **none are Qwen or DeepSeek**, so no OpenRouter target is in any route yet. Key limits from `/key`: free tier, 50 free-model requests/day.
+**OpenRouter — emergency-only, LAST in every chain.** `openrouter:nvidia/nemotron-3-ultra-550b-a55b:free` is appended to every route. Only ids ending in `:free` from `openrouter_allowed_families` (qwen, deepseek, nvidia) can ever be called — `call_openrouter` refuses anything else before sending, and requests set `provider.allow_fallbacks=false`. Structured output via a forced tool call + Pydantic repair (no strict JSON). Limits: 20 RPM, 50 requests/day per key (`/key`); no TPM published.
 
 **DEV_MODE** (default true) removes the full-Flash models (3.6 Flash, 3.8 Flash, 4 Hydrogen — 20 requests/day each on the free tier) from every route, so testing runs on Flash Lite / Gemma / Groq only. Set `DEV_MODE=false` for the demo. HTTP 503 ("high demand") and timeouts also move to the next target (no exhaustion mark).
 

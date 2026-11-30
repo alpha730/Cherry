@@ -115,15 +115,18 @@ class CompactRecord(BaseModel):
 
 
 class MarketContext(BaseModel):
-    """ONE shared Google Shopping call per audit (category query). Price stats are computed from the
-    parsed `price` strings of the real offers; the agents get this as price context only."""
+    """ONE shared Google Shopping call per audit (category query). Only offers whose title contains the
+    category words AND whose price is within 0.3x-3x of the live Amazon search median are kept; agents
+    receive the resulting price range only."""
     query: str
-    offer_count: int
-    priced_count: int
+    offer_count: int  # all offers returned
+    kept_count: int  # offers that passed both filters
+    amazon_median: int | None = None
+    band_low: int | None = None  # 0.3 x amazon_median
+    band_high: int | None = None  # 3 x amazon_median
     min: int | None = None
     p25: int | None = None
     median: int | None = None
     p75: int | None = None
     max: int | None = None
-    offers: list[ShoppingResult] = Field(default_factory=list)  # top offers by position (context)
     api_call_id: int | None = None

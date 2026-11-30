@@ -38,8 +38,8 @@ PERSONA_SYSTEM = """You create {n} realistic Indian online shoppers who would se
 Rules:
 - Exactly {n} personas. Vary them on budget, top priority, expertise and query style.
 - budget_inr must be between {lo} and {hi} (inclusive). Use at least 4 different budgets.
-- query_style: use all three of short_keyword, natural_sentence, hinglish across the set.
-- query: what this person would actually type into Amazon.in search. It MUST contain the category word(s) "{category}" or one of: {keywords}. Never include any brand name.{lang_rule}
+- query_style: use all three of short_keyword, natural_sentence, hinglish across the set (natural sentences stay short).
+- query: what this person would actually type into Amazon.in search, at most {max_words} words. It MUST contain the category word(s) "{category}" or one of: {keywords}. Never include any brand name.{lang_rule}
 - The first three words of every query must differ from every other query.
 - priorities and deal_breakers: 2-4 short items each, concrete (e.g. "at least 4 stars", "3 jars", "2-year warranty").
 - city_tier: "Tier 1", "Tier 2" or "Tier 3". age_band like "25-34".
@@ -67,6 +67,9 @@ def validate(drafts: list[PersonaDraft], *, lo: int, hi: int, category: Category
         if not lo <= p.budget_inr <= hi:
             errors.append(f"persona {i}: budget {p.budget_inr} outside ₹{lo}-₹{hi}")
         q = _norm(p.query)
+        max_words = get_settings().agent_query_max_words
+        if len(q.split()) > max_words:
+            errors.append(f"persona {i}: query has {len(q.split())} words (max {max_words})")
         start = " ".join(q.split()[:3])
         if start in seen_starts:
             errors.append(f"persona {i}: query starts like persona {seen_starts[start]} ('{start}')")
@@ -83,6 +86,24 @@ def validate(drafts: list[PersonaDraft], *, lo: int, hi: int, category: Category
     return errors
 
 
+def validate_query(query: str, *, category: CategoryOutput, brand_terms: list[str]) -> list[str]:
+    """Checks for a single (regenerated) query: word limit, category word, no brand."""
+    q = _norm(query)
+    problems = []
+    max_words = get_settings().agent_query_max_words
+    if not q:
+        problems.append("empty query")
+    if len(q.split()) > max_words:
+        problems.append(f"{len(q.split())} words (max {max_words})")
+    cat_tokens = {t for t in _norm(category.category + " " + " ".join(category.seed_keywords)).split() if len(t) > 2}
+    if not cat_tokens & set(q.split()):
+        problems.append("does not mention the category")
+    for b in brand_terms:
+        if b and re.search(rf"\b{re.escape(b)}\b", q):
+            problems.append(f"contains the brand '{b}'")
+    return problems
+
+
 def brand_terms_for(snap: ProductSnapshot) -> list[str]:
     terms = []
     for b in (snap.brand, snap.brand_store):
@@ -95,6 +116,7 @@ async def build_personas(router: LLMRouter, snap: ProductSnapshot, category: Cat
                          query_language: str, target_buyer: str | None, usp: str | None, audit_id: str,
                          user_id: str, on_switch: OnSwitch | None = None) -> tuple[list[Persona], list[LLMMeta]]:
     system = PERSONA_SYSTEM.format(n=N_PERSONAS, lo=lo, hi=hi, category=category.category,
+                                   max_words=get_settings().agent_query_max_words,
                                    keywords=", ".join(category.seed_keywords),
                                    lang_rule=LANG_RULES.get(query_language, ""))
     parts = [

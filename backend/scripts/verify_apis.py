@@ -297,7 +297,9 @@ async def check_openrouter(http: httpx.AsyncClient, test_models: list[str]) -> N
             RESULTS.append((f"llm:openrouter:{mid}", False, "refused by :free guard"))
             continue
         body = {"model": mid, "messages": [{"role": "user", "content": TINY_PROMPT}],
-                "response_format": {"type": "json_schema", "json_schema": {"name": "tiny", "strict": True, "schema": TINY_SCHEMA}},
+                "tools": [{"type": "function", "function": {"name": "submit_answer", "description": "Submit the answer.",
+                                                            "parameters": TINY_SCHEMA}}],
+                "tool_choice": {"type": "function", "function": {"name": "submit_answer"}},
                 "max_tokens": 1500, "provider": {"allow_fallbacks": False, "require_parameters": True}}
         t0 = time.perf_counter()
         rr = await http.post(f"{s.openrouter_base_url}/chat/completions", json=body, headers=auth, timeout=90)
@@ -308,7 +310,11 @@ async def check_openrouter(http: httpx.AsyncClient, test_models: list[str]) -> N
             RESULTS.append((f"llm:openrouter:{mid}", False, f"HTTP {rr.status_code}"))
             continue
         d = rr.json()
-        content = (d.get("choices") or [{}])[0].get("message", {}).get("content")
+        msg = (d.get("choices") or [{}])[0].get("message", {})
+        calls = msg.get("tool_calls") or []
+        content = calls[0]["function"].get("arguments") if calls else msg.get("content")
+        line(f"  mode: {'tool_call' if calls else 'content'} | finish_reason: {(d.get('choices') or [{}])[0].get('finish_reason')} | usage: {d.get('usage')}")
+        line(f"  all response headers mentioning limit/rate: { {k: v for k, v in rr.headers.items() if 'limit' in k.lower() or 'rate' in k.lower()} }")
         line(f"  content: {content}")
         ok = _valid_tiny(content)
         RESULTS.append((f"llm:openrouter:{mid}", ok, f"structured={'valid' if ok else 'INVALID'}"))

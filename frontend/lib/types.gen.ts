@@ -83,7 +83,8 @@ export type QueryStyle = "short_keyword" | "natural_sentence" | "hinglish";
 export type Query = string;
 export type Split = "train" | "held_out";
 export type PersonaId1 = string;
-export type StepType = "search" | "widen" | "shortlist" | "inspect" | "decide" | "head_to_head" | "model_switch";
+export type StepType =
+  "search" | "query_regenerated" | "widen" | "shortlist" | "inspect" | "decide" | "head_to_head" | "model_switch";
 export type Message = string;
 export type Timestamp = string;
 export type PersonaId2 = string;
@@ -167,6 +168,18 @@ export type Steps = AgentStep[];
 export type Error1 = string | null;
 export type Personas = Persona[];
 export type Runs = AgentRunOut[];
+export type Query2 = string;
+export type OfferCount = number;
+export type KeptCount = number;
+export type AmazonMedian = number | null;
+export type BandLow = number | null;
+export type BandHigh = number | null;
+export type Min = number | null;
+export type P25 = number | null;
+export type Median = number | null;
+export type P75 = number | null;
+export type Max = number | null;
+export type ApiCallId = number | null;
 
 export interface CherrySchemas {
   ProductSnapshot?: ProductSnapshot;
@@ -187,6 +200,7 @@ export interface CherrySchemas {
   HealthScrapingdog?: HealthScrapingdog;
   AgentRunOut?: AgentRunOut;
   AuditDetail?: AuditDetail;
+  MarketContext?: MarketContext;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
@@ -518,4 +532,26 @@ export interface AuditDetail {
   checks?: ListingChecks | null;
   personas?: Personas;
   runs?: Runs;
+}
+/**
+ * ONE shared Google Shopping call per audit (category query). Only offers whose title contains the
+ * category words AND whose price is within 0.3x-3x of the live Amazon search median are kept; agents
+ * receive the resulting price range only.
+ *
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "MarketContext".
+ */
+export interface MarketContext {
+  query: Query2;
+  offer_count: OfferCount;
+  kept_count: KeptCount;
+  amazon_median?: AmazonMedian;
+  band_low?: BandLow;
+  band_high?: BandHigh;
+  min?: Min;
+  p25?: P25;
+  median?: Median;
+  p75?: P75;
+  max?: Max;
+  api_call_id?: ApiCallId;
 }

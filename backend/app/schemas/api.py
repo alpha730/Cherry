@@ -4,6 +4,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.schemas.agent import AgentResult, AgentStep, Persona
+from app.schemas.analysis import EngineStatus, PickProduct, QueryOutcome, RealAICheck, ScoreRates, Verdict
 from app.schemas.product import ListingChecks, ProductSnapshot
 
 
@@ -70,3 +71,43 @@ class AuditDetail(BaseModel):
     checks: ListingChecks | None = None
     personas: list[Persona] = Field(default_factory=list)
     runs: list[AgentRunOut] = Field(default_factory=list)
+
+
+class AuditResults(BaseModel):
+    audit: AuditOut
+    snapshot: ProductSnapshot | None = None
+    checks: ListingChecks | None = None
+    score: ScoreRates | None = None
+    verdict: Verdict | None = None
+    per_query: list[QueryOutcome] = Field(default_factory=list)
+    engines: list[EngineStatus] = Field(default_factory=list)
+    picks: list[PickProduct] = Field(default_factory=list)
+    personas: list[Persona] = Field(default_factory=list)
+    runs: list[AgentRunOut] = Field(default_factory=list)
+
+
+class RealAIOut(BaseModel):
+    engines: list[EngineStatus] = Field(default_factory=list)
+    checks: list[RealAICheck] = Field(default_factory=list)
+    personas: list[Persona] = Field(default_factory=list)
+    seller_title: str | None = None
+    seller_brand: str | None = None
+
+
+class TrailCall(BaseModel):
+    id: int
+    api: str
+    endpoint: str
+    params: dict
+    credits: int
+    cached: bool
+    latency_ms: int | None = None
+    status: int | None = None
+    called_at: datetime
+    data_fetched_at: datetime | None = None  # when the (cached) response was originally fetched
+
+
+class TrailOut(BaseModel):
+    field: str
+    description: str
+    calls: list[TrailCall] = Field(default_factory=list)

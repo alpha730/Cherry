@@ -2,6 +2,15 @@
 
 Schema, contract and architecture changes. Newest first.
 
+## 2026-11-30 — Phase 2 (score, verdict, real AI)
+- **Storage without a migration**: score/rates are stored in `verdicts.score` (ScoreRates incl. counts and weights) and the verdict, evidence table, per-query outcomes, engine status and full Real-AI checks in `verdicts.data` — instead of new `audits.score` / `audits.rates` columns. Audit status stays `done` (= complete). `real_ai_checks` rows are also written.
+- **Real AI**: Google AI Mode for all 8 queries (answer text = `markdown`; links from `references`, `text_blocks[].citation_links/links/inline_product`, `shopping_results`). ChatGPT: one probe per audit with no retries; fans out only if it answers (still empty on every live audit → "ChatGPT check unavailable", R over AI Mode answers).
+- **Mention detection**: exact (ASIN / brand) → fuzzy over *distinctive* product-name tokens (tokens in ≥20% of the live category-search titles are generic and excluded) → LLM only in the ambiguous band; LLM quote must exist in the answer.
+- **Evidence table (code)**: discovery, price vs median of all opened candidates, rating/review gaps, spec coverage (keys in ≥2 winners missing from seller; admin keys excluded), title clarity, images, A+, Amazon's Choice, Prime, ads (sponsored winners), market range. Each row carries the only numbers a reason may cite and `trail` keys.
+- **Verdict**: LLM over evidence + agent reasons; faithfulness filter drops any reason citing a number not in the evidence or citing no existing row.
+- **Endpoints**: `/audits/{id}/results`, `/real-ai`, `/trail?field=product:<ASIN>|search:<pid>|market|ai_mode:<pid>|chatgpt:<pid>`; SSE `real_ai_done`, `verdict_done`, `score_done`.
+- Persona builder keeps the first 8 when the model returns more (an audit failed on "got 9").
+
 ## 2026-11-30 — Phase 1 decisions, round 2
 - **OpenRouter emergency fallback wired**: `nvidia/nemotron-3-ultra-550b-a55b:free` is appended LAST to every route (`llm_emergency_target`). Tool-call mode (forced `submit_answer` tool, no strict JSON) + Pydantic repair. Allowed families: qwen, deepseek, nvidia; hard `:free` guard. Live test passed (tool_call, `cost: 0`). OpenRouter returns no rate-limit headers → `OPENROUTER_LIMITS` = rpm 20 (user-given), rpd 50 (`/key` free_model_daily_requests); `tpm` is now optional in `ModelLimits`.
 - **Market context filter**: Google Shopping offers kept only if the title contains every category word AND the price is within 0.3×–3× of the live Amazon category-search median (always fetched now). Agents receive the price range (min/p25/median/p75/max + count) only — no example offers.

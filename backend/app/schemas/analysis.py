@@ -1,28 +1,58 @@
-"""Phase 2/3 contracts (defined now as the frontend contract; filled in later phases)."""
+"""Phase 2 contracts: Real-AI checks, evidence table, verdict, score."""
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 Engine = Literal["chatgpt", "ai_mode"]
-FixableBy = Literal["listing", "price", "reviews", "not_fixable"]
+FixableBy = Literal["listing", "business", "ads"]
+MatchMethod = Literal["exact", "fuzzy", "llm", "none"]
+
+
+class AIReference(BaseModel):
+    title: str | None = None
+    link: str | None = None
+    source: str | None = None
 
 
 class RealAICheck(BaseModel):
-    """Sources: AI Mode -> text_blocks[].snippet / citation_links / inline_product / links,
-    references[], shopping_results[], markdown. ChatGPT -> conversation[].content blocks
-    (documented shape; live response was empty on 2026-11-30), markdown."""
+    """AI Mode answer text = `markdown` (fallback: text_blocks[].snippet); links from references[],
+    text_blocks[].citation_links/links, inline_product. ChatGPT: conversation[] assistant content blocks."""
+    persona_id: str
     engine: Engine
     query: str
     mentioned: bool
-    match_method: Literal["exact", "fuzzy", "llm", "none"]
+    match_method: MatchMethod
     matched_text: str | None = None
+    fuzzy_score: float | None = None
     answer: str
+    references: list[AIReference] = Field(default_factory=list)
+    api_call_id: int | None = None
+
+
+class EngineStatus(BaseModel):
+    engine: Engine
+    available: bool
+    answered: int
+    error: str | None = None
+
+
+class EvidenceRow(BaseModel):
+    """One computed signal (pure code over stored API data). `numbers` are the only numbers a verdict
+    reason may cite; `trail` keys resolve to the Scrapingdog calls behind the values."""
+    key: str
+    signal: str
+    seller_value: str
+    competitor_value: str
+    numbers: list[float]
+    agents: list[str] = Field(default_factory=list)
+    fixable_by: FixableBy
+    trail: list[str] = Field(default_factory=list)
 
 
 class Evidence(BaseModel):
     label: str
     value: str
-    source: str  # api_calls id / field path the value came from
+    source: str  # EvidenceRow.key
 
 
 class Reason(BaseModel):
@@ -33,10 +63,16 @@ class Reason(BaseModel):
     confidence: float
 
 
+class DroppedReason(BaseModel):
+    reason: str
+    why: str
+
+
 class Verdict(BaseModel):
-    evidence_table: list[dict[str, str]] = Field(default_factory=list)
-    reasons: list[Reason]
-    dropped_reasons: list[str] = Field(default_factory=list)
+    evidence_table: list[EvidenceRow] = Field(default_factory=list)
+    reasons: list[Reason] = Field(default_factory=list)
+    dropped_reasons: list[DroppedReason] = Field(default_factory=list)
+    error: str | None = None  # set when the verdict LLM failed (shown honestly)
 
 
 class ScoreRates(BaseModel):
@@ -46,6 +82,35 @@ class ScoreRates(BaseModel):
     real_ai: float
     cherry_score: float
     projected: bool = False
+    n_agents: int  # agents that completed (failed agents are excluded)
+    discovered_n: int
+    shortlisted_n: int
+    picked_n: int
+    real_ai_mentions: int
+    real_ai_answers: int  # answers actually received (denominator of R)
+    weights: dict[str, float] = Field(default_factory=dict)
+
+
+class QueryOutcome(BaseModel):
+    persona_id: str
+    query: str
+    outcome: Literal["won", "lost", "not_found", "failed"]
+    pick_asin: str | None = None
+    organic_position: int | None = None
+    head_to_head_pick: str | None = None
+
+
+class PickProduct(BaseModel):
+    asin: str
+    title: str
+    price: int | None = None
+    rating: float | None = None
+    review_count: int | None = None
+    image: str | None = None
+    amazons_choice: bool = False
+    has_aplus: bool = False
+    image_count: int = 0
+    picked_by: list[str] = Field(default_factory=list)
 
 
 class ListingFix(BaseModel):
@@ -56,3 +121,25 @@ class ListingFix(BaseModel):
     advice: list[str]
     removed_claims: list[str]
     questions_for_seller: list[str]
+
+
+# ---------------- LLM output contracts (strict) ----------------
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class VerdictReasonLLM(_Strict):
+    reason: str
+    agents_affected: list[str]
+    evidence_keys: list[str]
+    fixable_by: FixableBy
+    confidence: float
+
+
+class VerdictOutput(_Strict):
+    reasons: list[VerdictReasonLLM]
+
+
+class MentionOutput(_Strict):
+    mentioned: bool
+    quote: str

@@ -1,6 +1,17 @@
 // Re-exports of the generated contract (backend/scripts/export_schemas.py). No hand-written duplicates.
 export type {
   AgentResult,
+  AuditResults,
+  EngineStatus,
+  EvidenceRow,
+  PickProduct,
+  QueryOutcome,
+  RealAICheck,
+  RealAIOut,
+  Reason,
+  ScoreRates,
+  TrailCall,
+  TrailOut,
   AgentRunOut,
   AgentStep,
   AuditDetail,

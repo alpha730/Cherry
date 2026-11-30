@@ -59,10 +59,66 @@
     },
     "MarketContext": {
       "$ref": "#/$defs/MarketContext"
+    },
+    "AuditResults": {
+      "$ref": "#/$defs/AuditResults"
+    },
+    "RealAIOut": {
+      "$ref": "#/$defs/RealAIOut"
+    },
+    "TrailOut": {
+      "$ref": "#/$defs/TrailOut"
     }
   },
   "additionalProperties": false,
   "$defs": {
+    "AIReference": {
+      "properties": {
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "link": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Link"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        }
+      },
+      "title": "AIReference",
+      "type": "object",
+      "required": [
+        "title",
+        "link",
+        "source"
+      ]
+    },
     "AgentResult": {
       "properties": {
         "persona_id": {
@@ -146,10 +202,14 @@
       "required": [
         "persona_id",
         "discovered",
+        "organic_position",
         "top3",
         "pick_asin",
         "per_candidate_reasons",
-        "deciding_factor"
+        "deciding_factor",
+        "head_to_head_pick",
+        "phase",
+        "models_used"
       ],
       "title": "AgentResult",
       "type": "object"
@@ -202,7 +262,10 @@
       },
       "required": [
         "persona_id",
-        "status"
+        "status",
+        "steps",
+        "result",
+        "error"
       ],
       "title": "AgentRunOut",
       "type": "object"
@@ -246,6 +309,7 @@
         "persona_id",
         "step_type",
         "message",
+        "data",
         "timestamp"
       ],
       "title": "AgentStep",
@@ -307,7 +371,11 @@
         }
       },
       "required": [
-        "audit"
+        "audit",
+        "snapshot",
+        "checks",
+        "personas",
+        "runs"
       ],
       "title": "AuditDetail",
       "type": "object"
@@ -406,10 +474,116 @@
       "required": [
         "id",
         "tracked_product_id",
+        "asin",
+        "title",
+        "main_image",
         "status",
-        "created_at"
+        "created_at",
+        "finished_at",
+        "credits_used",
+        "error"
       ],
       "title": "AuditOut",
+      "type": "object"
+    },
+    "AuditResults": {
+      "properties": {
+        "audit": {
+          "$ref": "#/$defs/AuditOut"
+        },
+        "snapshot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProductSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "checks": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ListingChecks"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "score": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScoreRates"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "verdict": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Verdict"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "per_query": {
+          "items": {
+            "$ref": "#/$defs/QueryOutcome"
+          },
+          "title": "Per Query",
+          "type": "array"
+        },
+        "engines": {
+          "items": {
+            "$ref": "#/$defs/EngineStatus"
+          },
+          "title": "Engines",
+          "type": "array"
+        },
+        "picks": {
+          "items": {
+            "$ref": "#/$defs/PickProduct"
+          },
+          "title": "Picks",
+          "type": "array"
+        },
+        "personas": {
+          "items": {
+            "$ref": "#/$defs/Persona"
+          },
+          "title": "Personas",
+          "type": "array"
+        },
+        "runs": {
+          "items": {
+            "$ref": "#/$defs/AgentRunOut"
+          },
+          "title": "Runs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "audit",
+        "snapshot",
+        "checks",
+        "score",
+        "verdict",
+        "per_query",
+        "engines",
+        "picks",
+        "personas",
+        "runs"
+      ],
+      "title": "AuditResults",
       "type": "object"
     },
     "Badges": {
@@ -444,7 +618,9 @@
         }
       },
       "required": [
-        "amazons_choice"
+        "amazons_choice",
+        "best_seller",
+        "prime"
       ],
       "title": "Badges",
       "type": "object"
@@ -525,6 +701,72 @@
         }
       },
       "title": "CustomerReview",
+      "type": "object",
+      "required": [
+        "customer_name",
+        "rating",
+        "stars",
+        "review_title",
+        "date",
+        "review_snippet"
+      ]
+    },
+    "DroppedReason": {
+      "properties": {
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "why": {
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "why"
+      ],
+      "title": "DroppedReason",
+      "type": "object"
+    },
+    "EngineStatus": {
+      "properties": {
+        "engine": {
+          "enum": [
+            "chatgpt",
+            "ai_mode"
+          ],
+          "title": "Engine",
+          "type": "string"
+        },
+        "available": {
+          "title": "Available",
+          "type": "boolean"
+        },
+        "answered": {
+          "title": "Answered",
+          "type": "integer"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        }
+      },
+      "required": [
+        "engine",
+        "available",
+        "answered",
+        "error"
+      ],
+      "title": "EngineStatus",
       "type": "object"
     },
     "Evidence": {
@@ -548,6 +790,69 @@
         "source"
       ],
       "title": "Evidence",
+      "type": "object"
+    },
+    "EvidenceRow": {
+      "description": "One computed signal (pure code over stored API data). `numbers` are the only numbers a verdict\nreason may cite; `trail` keys resolve to the Scrapingdog calls behind the values.",
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "signal": {
+          "title": "Signal",
+          "type": "string"
+        },
+        "seller_value": {
+          "title": "Seller Value",
+          "type": "string"
+        },
+        "competitor_value": {
+          "title": "Competitor Value",
+          "type": "string"
+        },
+        "numbers": {
+          "items": {
+            "type": "number"
+          },
+          "title": "Numbers",
+          "type": "array"
+        },
+        "agents": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Agents",
+          "type": "array"
+        },
+        "fixable_by": {
+          "enum": [
+            "listing",
+            "business",
+            "ads"
+          ],
+          "title": "Fixable By",
+          "type": "string"
+        },
+        "trail": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Trail",
+          "type": "array"
+        }
+      },
+      "required": [
+        "key",
+        "signal",
+        "seller_value",
+        "competitor_value",
+        "numbers",
+        "agents",
+        "fixable_by",
+        "trail"
+      ],
+      "title": "EvidenceRow",
       "type": "object"
     },
     "HealthScrapingdog": {
@@ -624,8 +929,10 @@
       "required": [
         "title_length",
         "bullet_count",
+        "missing_specs",
         "image_count",
-        "has_aplus"
+        "has_aplus",
+        "price_vs_median_pct"
       ],
       "title": "ListingChecks",
       "type": "object"
@@ -818,7 +1125,16 @@
       "required": [
         "query",
         "offer_count",
-        "kept_count"
+        "kept_count",
+        "amazon_median",
+        "band_low",
+        "band_high",
+        "min",
+        "p25",
+        "median",
+        "p75",
+        "max",
+        "api_call_id"
       ],
       "title": "MarketContext",
       "type": "object"
@@ -899,6 +1215,102 @@
         "split"
       ],
       "title": "Persona",
+      "type": "object"
+    },
+    "PickProduct": {
+      "properties": {
+        "asin": {
+          "title": "Asin",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "price": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Price"
+        },
+        "rating": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rating"
+        },
+        "review_count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Review Count"
+        },
+        "image": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Image"
+        },
+        "amazons_choice": {
+          "default": false,
+          "title": "Amazons Choice",
+          "type": "boolean"
+        },
+        "has_aplus": {
+          "default": false,
+          "title": "Has Aplus",
+          "type": "boolean"
+        },
+        "image_count": {
+          "default": 0,
+          "title": "Image Count",
+          "type": "integer"
+        },
+        "picked_by": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Picked By",
+          "type": "array"
+        }
+      },
+      "required": [
+        "asin",
+        "title",
+        "price",
+        "rating",
+        "review_count",
+        "image",
+        "amazons_choice",
+        "has_aplus",
+        "image_count",
+        "picked_by"
+      ],
+      "title": "PickProduct",
       "type": "object"
     },
     "ProductSnapshot": {
@@ -1167,11 +1579,103 @@
       },
       "required": [
         "asin",
+        "domain",
         "title",
+        "main_title",
+        "brand",
+        "brand_store",
+        "price",
+        "median_price",
+        "old_price",
+        "rating",
+        "review_count",
+        "ratings_distribution",
+        "bullets",
+        "description",
+        "product_information",
+        "images",
+        "main_image",
+        "has_aplus",
         "badges",
+        "customer_reviews",
+        "ai_summarized_review",
+        "number_of_people_bought",
+        "availability_status",
+        "product_category",
+        "best_sellers_rank",
+        "is_frequently_returned",
+        "parent_asin",
         "fetched_at"
       ],
       "title": "ProductSnapshot",
+      "type": "object"
+    },
+    "QueryOutcome": {
+      "properties": {
+        "persona_id": {
+          "title": "Persona Id",
+          "type": "string"
+        },
+        "query": {
+          "title": "Query",
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "won",
+            "lost",
+            "not_found",
+            "failed"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "pick_asin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pick Asin"
+        },
+        "organic_position": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Organic Position"
+        },
+        "head_to_head_pick": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Head To Head Pick"
+        }
+      },
+      "required": [
+        "persona_id",
+        "query",
+        "outcome",
+        "pick_asin",
+        "organic_position",
+        "head_to_head_pick"
+      ],
+      "title": "QueryOutcome",
       "type": "object"
     },
     "RatingBucket": {
@@ -1193,8 +1697,12 @@
       "type": "object"
     },
     "RealAICheck": {
-      "description": "Sources: AI Mode -> text_blocks[].snippet / citation_links / inline_product / links,\nreferences[], shopping_results[], markdown. ChatGPT -> conversation[].content blocks\n(documented shape; live response was empty on 2026-11-30), markdown.",
+      "description": "AI Mode answer text = `markdown` (fallback: text_blocks[].snippet); links from references[],\ntext_blocks[].citation_links/links, inline_product. ChatGPT: conversation[] assistant content blocks.",
       "properties": {
+        "persona_id": {
+          "title": "Persona Id",
+          "type": "string"
+        },
         "engine": {
           "enum": [
             "chatgpt",
@@ -1233,20 +1741,114 @@
           "default": null,
           "title": "Matched Text"
         },
+        "fuzzy_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fuzzy Score"
+        },
         "answer": {
           "title": "Answer",
           "type": "string"
+        },
+        "references": {
+          "items": {
+            "$ref": "#/$defs/AIReference"
+          },
+          "title": "References",
+          "type": "array"
+        },
+        "api_call_id": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Api Call Id"
         }
       },
       "required": [
+        "persona_id",
         "engine",
         "query",
         "mentioned",
         "match_method",
-        "answer"
+        "matched_text",
+        "fuzzy_score",
+        "answer",
+        "references",
+        "api_call_id"
       ],
       "title": "RealAICheck",
       "type": "object"
+    },
+    "RealAIOut": {
+      "properties": {
+        "engines": {
+          "items": {
+            "$ref": "#/$defs/EngineStatus"
+          },
+          "title": "Engines",
+          "type": "array"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/RealAICheck"
+          },
+          "title": "Checks",
+          "type": "array"
+        },
+        "personas": {
+          "items": {
+            "$ref": "#/$defs/Persona"
+          },
+          "title": "Personas",
+          "type": "array"
+        },
+        "seller_title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seller Title"
+        },
+        "seller_brand": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Seller Brand"
+        }
+      },
+      "title": "RealAIOut",
+      "type": "object",
+      "required": [
+        "engines",
+        "checks",
+        "personas",
+        "seller_title",
+        "seller_brand"
+      ]
     },
     "Reason": {
       "properties": {
@@ -1271,9 +1873,8 @@
         "fixable_by": {
           "enum": [
             "listing",
-            "price",
-            "reviews",
-            "not_fixable"
+            "business",
+            "ads"
           ],
           "title": "Fixable By",
           "type": "string"
@@ -1319,6 +1920,37 @@
           "default": false,
           "title": "Projected",
           "type": "boolean"
+        },
+        "n_agents": {
+          "title": "N Agents",
+          "type": "integer"
+        },
+        "discovered_n": {
+          "title": "Discovered N",
+          "type": "integer"
+        },
+        "shortlisted_n": {
+          "title": "Shortlisted N",
+          "type": "integer"
+        },
+        "picked_n": {
+          "title": "Picked N",
+          "type": "integer"
+        },
+        "real_ai_mentions": {
+          "title": "Real Ai Mentions",
+          "type": "integer"
+        },
+        "real_ai_answers": {
+          "title": "Real Ai Answers",
+          "type": "integer"
+        },
+        "weights": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "Weights",
+          "type": "object"
         }
       },
       "required": [
@@ -1326,7 +1958,15 @@
         "shortlist",
         "pick",
         "real_ai",
-        "cherry_score"
+        "cherry_score",
+        "projected",
+        "n_agents",
+        "discovered_n",
+        "shortlisted_n",
+        "picked_n",
+        "real_ai_mentions",
+        "real_ai_answers",
+        "weights"
       ],
       "title": "ScoreRates",
       "type": "object"
@@ -1492,7 +2132,22 @@
       },
       "required": [
         "asin",
-        "title"
+        "title",
+        "price",
+        "price_text",
+        "old_price",
+        "stars",
+        "reviews",
+        "reviews_text",
+        "sponsored",
+        "organic_position",
+        "absolute_position",
+        "is_amazon_choice",
+        "is_best_seller",
+        "has_prime",
+        "badges",
+        "number_of_people_bought",
+        "image"
       ],
       "title": "SearchResult",
       "type": "object"
@@ -1602,7 +2257,15 @@
         }
       },
       "required": [
-        "title"
+        "title",
+        "source",
+        "price",
+        "price_text",
+        "rating",
+        "reviews_text",
+        "position",
+        "delivery",
+        "product_id"
       ],
       "title": "ShoppingResult",
       "type": "object"
@@ -1774,6 +2437,11 @@
         "id",
         "asin",
         "created_at",
+        "target_buyer",
+        "price_min",
+        "price_max",
+        "usp",
+        "competitor_links",
         "query_language",
         "snapshot",
         "checks"
@@ -1781,14 +2449,122 @@
       "title": "TrackedProductOut",
       "type": "object"
     },
+    "TrailCall": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "api": {
+          "title": "Api",
+          "type": "string"
+        },
+        "endpoint": {
+          "title": "Endpoint",
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": true,
+          "title": "Params",
+          "type": "object"
+        },
+        "credits": {
+          "title": "Credits",
+          "type": "integer"
+        },
+        "cached": {
+          "title": "Cached",
+          "type": "boolean"
+        },
+        "latency_ms": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latency Ms"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        },
+        "called_at": {
+          "format": "date-time",
+          "title": "Called At",
+          "type": "string"
+        },
+        "data_fetched_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Data Fetched At"
+        }
+      },
+      "required": [
+        "id",
+        "api",
+        "endpoint",
+        "params",
+        "credits",
+        "cached",
+        "latency_ms",
+        "status",
+        "called_at",
+        "data_fetched_at"
+      ],
+      "title": "TrailCall",
+      "type": "object"
+    },
+    "TrailOut": {
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "calls": {
+          "items": {
+            "$ref": "#/$defs/TrailCall"
+          },
+          "title": "Calls",
+          "type": "array"
+        }
+      },
+      "required": [
+        "field",
+        "description",
+        "calls"
+      ],
+      "title": "TrailOut",
+      "type": "object"
+    },
     "Verdict": {
       "properties": {
         "evidence_table": {
           "items": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object"
+            "$ref": "#/$defs/EvidenceRow"
           },
           "title": "Evidence Table",
           "type": "array"
@@ -1802,17 +2578,32 @@
         },
         "dropped_reasons": {
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/DroppedReason"
           },
           "title": "Dropped Reasons",
           "type": "array"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
         }
       },
-      "required": [
-        "reasons"
-      ],
       "title": "Verdict",
-      "type": "object"
+      "type": "object",
+      "required": [
+        "evidence_table",
+        "reasons",
+        "dropped_reasons",
+        "error"
+      ]
     }
   }
 }

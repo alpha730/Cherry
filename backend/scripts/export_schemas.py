@@ -25,6 +25,12 @@ def main() -> None:
     refs, schema = models_json_schema([(m, "serialization") for m in FRONTEND_MODELS],
                                       ref_template="#/$defs/{model}")
     defs = schema["$defs"]
+    # API responses always serialize every field, so mark all properties required for output models.
+    # Request bodies keep their optional fields.
+    request_models = {"TrackedProductCreate", "AuditCreate"}
+    for name, d in defs.items():
+        if name not in request_models and d.get("type") == "object" and "properties" in d:
+            d["required"] = list(d["properties"].keys())
     bundle = {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "title": "CherrySchemas",

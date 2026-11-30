@@ -15,6 +15,9 @@ from app.schemas.analysis import Evidence, ListingFix, RealAICheck, Reason, Scor
 from app.schemas.api import (
     AgentRunOut,
     AuditDetail,
+    AuditResults,
+    RealAIOut,
+    TrailOut,
     AuditCreate,
     AuditOut,
     HealthScrapingdog,
@@ -38,4 +41,5 @@ FRONTEND_MODELS = [
     ProductSnapshot, ListingChecks, SearchResult, ShoppingResult, Persona, AgentStep, AgentResult,
     RealAICheck, Verdict, ScoreRates, ListingFix, TrackedProductCreate, TrackedProductOut,
     AuditCreate, AuditOut, HealthScrapingdog, AgentRunOut, AuditDetail, MarketContext,
+    AuditResults, RealAIOut, TrailOut,
 ]

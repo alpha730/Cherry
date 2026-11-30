@@ -77,6 +77,15 @@ function reduce(s: AuditState, a: Action): AuditState {
       const ag = s.agents[id];
       return ag ? { ...s, agents: { ...s.agents, [id]: { ...ag, error: String(d.error) } } } : s;
     }
+    case "real_ai_done": {
+      const n = Number(d.answers ?? 0), m = Number(d.mentions ?? 0);
+      return { ...s, auditSteps: [...s.auditSteps, `Real AI checks done: named in ${m} of ${n} answers`] };
+    }
+    case "verdict_done":
+      return { ...s, auditSteps: [...s.auditSteps, d.error ? `Verdict unavailable: ${String(d.error)}`
+        : `Verdict: ${Number(d.reasons)} evidence-backed loss reason(s)${Number(d.dropped) ? ` (${Number(d.dropped)} dropped by the faithfulness filter)` : ""}`] };
+    case "score_done":
+      return { ...s, auditSteps: [...s.auditSteps, `Cherry Score: ${Math.round(Number(d.cherry_score))} / 100`] };
     case "credits_update":
       return { ...s, credits: Number(d.credits_used) };
     case "audit_done":
@@ -91,7 +100,7 @@ function reduce(s: AuditState, a: Action): AuditState {
 }
 
 const EVENTS = ["snapshot", "audit_started", "product", "audit_step", "persona_created", "agent_step", "agent_done",
-                "agent_failed", "credits_update", "audit_done", "audit_failed"];
+                "agent_failed", "credits_update", "real_ai_done", "verdict_done", "score_done", "audit_done", "audit_failed"];
 
 /** Live audit state from the backend SSE stream. Reconnects with a fresh token and resumes from the last event id. */
 export function useAuditStream(auditId: string): AuditState {

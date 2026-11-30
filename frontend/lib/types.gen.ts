@@ -96,38 +96,60 @@ export type DecidingFactor = string;
 export type HeadToHeadPick = string | null;
 export type Phase = "before" | "after";
 export type ModelsUsed = string[];
+export type PersonaId3 = string;
 export type Engine = "chatgpt" | "ai_mode";
 export type Query1 = string;
 export type Mentioned = boolean;
 export type MatchMethod = "exact" | "fuzzy" | "llm" | "none";
 export type MatchedText = string | null;
+export type FuzzyScore = number | null;
 export type Answer = string;
-export type EvidenceTable = {
-  [k: string]: string;
-}[];
+export type Title3 = string | null;
+export type Link = string | null;
+export type Source1 = string | null;
+export type References = AIReference[];
+export type ApiCallId = number | null;
+export type Key = string;
+export type Signal = string;
+export type SellerValue = string;
+export type CompetitorValue = string;
+export type Numbers = number[];
+export type Agents = string[];
+export type FixableBy = "listing" | "business" | "ads";
+export type Trail = string[];
+export type EvidenceTable = EvidenceRow[];
 export type Reason1 = string;
 export type AgentsAffected = string[];
 export type Label = string;
 export type Value = string;
-export type Source1 = string;
+export type Source2 = string;
 export type Evidence = Evidence1[];
-export type FixableBy = "listing" | "price" | "reviews" | "not_fixable";
+export type FixableBy1 = "listing" | "business" | "ads";
 export type Confidence = number;
 export type Reasons = Reason[];
-export type DroppedReasons = string[];
+export type Reason2 = string;
+export type Why = string;
+export type DroppedReasons = DroppedReason[];
+export type Error = string | null;
 export type Discovery = number;
 export type Shortlist = number;
 export type Pick = number;
 export type RealAi = number;
 export type CherryScore = number;
 export type Projected = boolean;
-export type Title3 = string;
+export type NAgents = number;
+export type DiscoveredN = number;
+export type ShortlistedN = number;
+export type PickedN = number;
+export type RealAiMentions = number;
+export type RealAiAnswers = number;
+export type Title4 = string;
 export type Bullets1 = string[];
 export type SearchTerms = string[];
 export type Advice = string[];
 export type RemovedClaims = string[];
 export type QuestionsForSeller = string[];
-export type Link = string;
+export type Link1 = string;
 export type TargetBuyer = string | null;
 export type PriceMin = number | null;
 export type PriceMax = number | null;
@@ -150,22 +172,22 @@ export type TrackedProductId = string;
 export type Id1 = string;
 export type TrackedProductId1 = string;
 export type Asin3 = string | null;
-export type Title4 = string | null;
+export type Title5 = string | null;
 export type MainImage1 = string | null;
 export type Status = "running" | "done" | "failed";
 export type CreatedAt1 = string;
 export type FinishedAt = string | null;
 export type CreditsUsed = number;
-export type Error = string | null;
+export type Error1 = string | null;
 export type Asin4 = string;
-export type Title5 = string;
+export type Title6 = string;
 export type Cached = boolean;
 export type Credits = number;
 export type LatencyMs = number;
-export type PersonaId3 = string;
+export type PersonaId4 = string;
 export type Status1 = "running" | "done" | "failed";
 export type Steps = AgentStep[];
-export type Error1 = string | null;
+export type Error2 = string | null;
 export type Personas = Persona[];
 export type Runs = AgentRunOut[];
 export type Query2 = string;
@@ -179,7 +201,49 @@ export type P25 = number | null;
 export type Median = number | null;
 export type P75 = number | null;
 export type Max = number | null;
-export type ApiCallId = number | null;
+export type ApiCallId1 = number | null;
+export type PersonaId5 = string;
+export type Query3 = string;
+export type Outcome = "won" | "lost" | "not_found" | "failed";
+export type PickAsin1 = string | null;
+export type OrganicPosition2 = number | null;
+export type HeadToHeadPick1 = string | null;
+export type PerQuery = QueryOutcome[];
+export type Engine1 = "chatgpt" | "ai_mode";
+export type Available = boolean;
+export type Answered = number;
+export type Error3 = string | null;
+export type Engines = EngineStatus[];
+export type Asin5 = string;
+export type Title7 = string;
+export type Price3 = number | null;
+export type Rating3 = number | null;
+export type ReviewCount1 = number | null;
+export type Image1 = string | null;
+export type AmazonsChoice1 = boolean;
+export type HasAplus2 = boolean;
+export type ImageCount1 = number;
+export type PickedBy = string[];
+export type Picks = PickProduct[];
+export type Personas1 = Persona[];
+export type Runs1 = AgentRunOut[];
+export type Engines1 = EngineStatus[];
+export type Checks = RealAICheck[];
+export type Personas2 = Persona[];
+export type SellerTitle = string | null;
+export type SellerBrand = string | null;
+export type Field = string;
+export type Description1 = string;
+export type Id2 = number;
+export type Api = string;
+export type Endpoint = string;
+export type Credits1 = number;
+export type Cached1 = boolean;
+export type LatencyMs1 = number | null;
+export type Status2 = number | null;
+export type CalledAt = string;
+export type DataFetchedAt = string | null;
+export type Calls = TrailCall[];
 
 export interface CherrySchemas {
   ProductSnapshot?: ProductSnapshot;
@@ -201,6 +265,9 @@ export interface CherrySchemas {
   AgentRunOut?: AgentRunOut;
   AuditDetail?: AuditDetail;
   MarketContext?: MarketContext;
+  AuditResults?: AuditResults;
+  RealAIOut?: RealAIOut;
+  TrailOut?: TrailOut;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
@@ -208,32 +275,32 @@ export interface CherrySchemas {
  */
 export interface ProductSnapshot {
   asin: Asin;
-  domain?: Domain;
+  domain: Domain;
   title: Title;
-  main_title?: MainTitle;
-  brand?: Brand;
-  brand_store?: BrandStore;
-  price?: Price;
-  median_price?: MedianPrice;
-  old_price?: OldPrice;
-  rating?: Rating;
-  review_count?: ReviewCount;
-  ratings_distribution?: RatingsDistribution;
-  bullets?: Bullets;
-  description?: Description;
-  product_information?: ProductInformation;
-  images?: Images;
-  main_image?: MainImage;
-  has_aplus?: HasAplus;
+  main_title: MainTitle;
+  brand: Brand;
+  brand_store: BrandStore;
+  price: Price;
+  median_price: MedianPrice;
+  old_price: OldPrice;
+  rating: Rating;
+  review_count: ReviewCount;
+  ratings_distribution: RatingsDistribution;
+  bullets: Bullets;
+  description: Description;
+  product_information: ProductInformation;
+  images: Images;
+  main_image: MainImage;
+  has_aplus: HasAplus;
   badges: Badges;
-  customer_reviews?: CustomerReviews;
-  ai_summarized_review?: AiSummarizedReview;
-  number_of_people_bought?: NumberOfPeopleBought;
-  availability_status?: AvailabilityStatus;
-  product_category?: ProductCategory;
-  best_sellers_rank?: BestSellersRank;
-  is_frequently_returned?: IsFrequentlyReturned;
-  parent_asin?: ParentAsin;
+  customer_reviews: CustomerReviews;
+  ai_summarized_review: AiSummarizedReview;
+  number_of_people_bought: NumberOfPeopleBought;
+  availability_status: AvailabilityStatus;
+  product_category: ProductCategory;
+  best_sellers_rank: BestSellersRank;
+  is_frequently_returned: IsFrequentlyReturned;
+  parent_asin: ParentAsin;
   fetched_at: FetchedAt;
 }
 /**
@@ -253,20 +320,20 @@ export interface ProductInformation {
  */
 export interface Badges {
   amazons_choice: AmazonsChoice;
-  best_seller?: BestSeller;
-  prime?: Prime;
+  best_seller: BestSeller;
+  prime: Prime;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
  * via the `definition` "CustomerReview".
  */
 export interface CustomerReview {
-  customer_name?: CustomerName;
-  rating?: Rating1;
-  stars?: Stars1;
-  review_title?: ReviewTitle;
-  date?: Date;
-  review_snippet?: ReviewSnippet;
+  customer_name: CustomerName;
+  rating: Rating1;
+  stars: Stars1;
+  review_title: ReviewTitle;
+  date: Date;
+  review_snippet: ReviewSnippet;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
@@ -275,10 +342,10 @@ export interface CustomerReview {
 export interface ListingChecks {
   title_length: TitleLength;
   bullet_count: BulletCount;
-  missing_specs?: MissingSpecs;
+  missing_specs: MissingSpecs;
   image_count: ImageCount;
   has_aplus: HasAplus1;
-  price_vs_median_pct?: PriceVsMedianPct;
+  price_vs_median_pct: PriceVsMedianPct;
 }
 /**
  * One item of Amazon Search `results[]`.
@@ -289,21 +356,21 @@ export interface ListingChecks {
 export interface SearchResult {
   asin: Asin1;
   title: Title1;
-  price?: Price1;
-  price_text?: PriceText;
-  old_price?: OldPrice1;
-  stars?: Stars2;
-  reviews?: Reviews;
-  reviews_text?: ReviewsText;
-  sponsored?: Sponsored;
-  organic_position?: OrganicPosition;
-  absolute_position?: AbsolutePosition;
-  is_amazon_choice?: IsAmazonChoice;
-  is_best_seller?: IsBestSeller;
-  has_prime?: HasPrime;
-  badges?: Badges1;
-  number_of_people_bought?: NumberOfPeopleBought1;
-  image?: Image;
+  price: Price1;
+  price_text: PriceText;
+  old_price: OldPrice1;
+  stars: Stars2;
+  reviews: Reviews;
+  reviews_text: ReviewsText;
+  sponsored: Sponsored;
+  organic_position: OrganicPosition;
+  absolute_position: AbsolutePosition;
+  is_amazon_choice: IsAmazonChoice;
+  is_best_seller: IsBestSeller;
+  has_prime: HasPrime;
+  badges: Badges1;
+  number_of_people_bought: NumberOfPeopleBought1;
+  image: Image;
 }
 /**
  * One item of Google Shopping `shopping_results[]`.
@@ -315,14 +382,14 @@ export interface SearchResult {
  */
 export interface ShoppingResult {
   title: Title2;
-  source?: Source;
-  price?: Price2;
-  price_text?: PriceText1;
-  rating?: Rating2;
-  reviews_text?: ReviewsText1;
-  position?: Position;
-  delivery?: Delivery;
-  product_id?: ProductId;
+  source: Source;
+  price: Price2;
+  price_text: PriceText1;
+  rating: Rating2;
+  reviews_text: ReviewsText1;
+  position: Position;
+  delivery: Delivery;
+  product_id: ProductId;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
@@ -349,7 +416,7 @@ export interface AgentStep {
   persona_id: PersonaId1;
   step_type: StepType;
   message: Message;
-  data?: Data;
+  data: Data;
   timestamp: Timestamp;
 }
 export interface Data {
@@ -362,42 +429,72 @@ export interface Data {
 export interface AgentResult {
   persona_id: PersonaId2;
   discovered: Discovered;
-  organic_position?: OrganicPosition1;
+  organic_position: OrganicPosition1;
   top3: Top3;
   pick_asin: PickAsin;
   per_candidate_reasons: PerCandidateReasons;
   deciding_factor: DecidingFactor;
-  head_to_head_pick?: HeadToHeadPick;
-  phase?: Phase;
-  models_used?: ModelsUsed;
+  head_to_head_pick: HeadToHeadPick;
+  phase: Phase;
+  models_used: ModelsUsed;
 }
 export interface PerCandidateReasons {
   [k: string]: string;
 }
 /**
- * Sources: AI Mode -> text_blocks[].snippet / citation_links / inline_product / links,
- * references[], shopping_results[], markdown. ChatGPT -> conversation[].content blocks
- * (documented shape; live response was empty on 2026-11-30), markdown.
+ * AI Mode answer text = `markdown` (fallback: text_blocks[].snippet); links from references[],
+ * text_blocks[].citation_links/links, inline_product. ChatGPT: conversation[] assistant content blocks.
  *
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
  * via the `definition` "RealAICheck".
  */
 export interface RealAICheck {
+  persona_id: PersonaId3;
   engine: Engine;
   query: Query1;
   mentioned: Mentioned;
   match_method: MatchMethod;
-  matched_text?: MatchedText;
+  matched_text: MatchedText;
+  fuzzy_score: FuzzyScore;
   answer: Answer;
+  references: References;
+  api_call_id: ApiCallId;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "AIReference".
+ */
+export interface AIReference {
+  title: Title3;
+  link: Link;
+  source: Source1;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
  * via the `definition` "Verdict".
  */
 export interface Verdict {
-  evidence_table?: EvidenceTable;
+  evidence_table: EvidenceTable;
   reasons: Reasons;
-  dropped_reasons?: DroppedReasons;
+  dropped_reasons: DroppedReasons;
+  error: Error;
+}
+/**
+ * One computed signal (pure code over stored API data). `numbers` are the only numbers a verdict
+ * reason may cite; `trail` keys resolve to the Scrapingdog calls behind the values.
+ *
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "EvidenceRow".
+ */
+export interface EvidenceRow {
+  key: Key;
+  signal: Signal;
+  seller_value: SellerValue;
+  competitor_value: CompetitorValue;
+  numbers: Numbers;
+  agents: Agents;
+  fixable_by: FixableBy;
+  trail: Trail;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
@@ -407,7 +504,7 @@ export interface Reason {
   reason: Reason1;
   agents_affected: AgentsAffected;
   evidence: Evidence;
-  fixable_by: FixableBy;
+  fixable_by: FixableBy1;
   confidence: Confidence;
 }
 /**
@@ -417,7 +514,15 @@ export interface Reason {
 export interface Evidence1 {
   label: Label;
   value: Value;
-  source: Source1;
+  source: Source2;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "DroppedReason".
+ */
+export interface DroppedReason {
+  reason: Reason2;
+  why: Why;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
@@ -429,14 +534,24 @@ export interface ScoreRates {
   pick: Pick;
   real_ai: RealAi;
   cherry_score: CherryScore;
-  projected?: Projected;
+  projected: Projected;
+  n_agents: NAgents;
+  discovered_n: DiscoveredN;
+  shortlisted_n: ShortlistedN;
+  picked_n: PickedN;
+  real_ai_mentions: RealAiMentions;
+  real_ai_answers: RealAiAnswers;
+  weights: Weights;
+}
+export interface Weights {
+  [k: string]: number;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
  * via the `definition` "ListingFix".
  */
 export interface ListingFix {
-  title: Title3;
+  title: Title4;
   bullets: Bullets1;
   attributes: Attributes;
   search_terms: SearchTerms;
@@ -452,7 +567,7 @@ export interface Attributes {
  * via the `definition` "TrackedProductCreate".
  */
 export interface TrackedProductCreate {
-  link: Link;
+  link: Link1;
   target_buyer?: TargetBuyer;
   price_min?: PriceMin;
   price_max?: PriceMax;
@@ -468,11 +583,11 @@ export interface TrackedProductOut {
   id: Id;
   asin: Asin2;
   created_at: CreatedAt;
-  target_buyer?: TargetBuyer1;
-  price_min?: PriceMin1;
-  price_max?: PriceMax1;
-  usp?: Usp1;
-  competitor_links?: CompetitorLinks1;
+  target_buyer: TargetBuyer1;
+  price_min: PriceMin1;
+  price_max: PriceMax1;
+  usp: Usp1;
+  competitor_links: CompetitorLinks1;
   query_language: QueryLanguage1;
   snapshot: ProductSnapshot;
   checks: ListingChecks;
@@ -491,14 +606,14 @@ export interface AuditCreate {
 export interface AuditOut {
   id: Id1;
   tracked_product_id: TrackedProductId1;
-  asin?: Asin3;
-  title?: Title4;
-  main_image?: MainImage1;
+  asin: Asin3;
+  title: Title5;
+  main_image: MainImage1;
   status: Status;
   created_at: CreatedAt1;
-  finished_at?: FinishedAt;
-  credits_used?: CreditsUsed;
-  error?: Error;
+  finished_at: FinishedAt;
+  credits_used: CreditsUsed;
+  error: Error1;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
@@ -506,7 +621,7 @@ export interface AuditOut {
  */
 export interface HealthScrapingdog {
   asin: Asin4;
-  title: Title5;
+  title: Title6;
   cached: Cached;
   credits: Credits;
   latency_ms: LatencyMs;
@@ -516,11 +631,11 @@ export interface HealthScrapingdog {
  * via the `definition` "AgentRunOut".
  */
 export interface AgentRunOut {
-  persona_id: PersonaId3;
+  persona_id: PersonaId4;
   status: Status1;
-  steps?: Steps;
-  result?: AgentResult | null;
-  error?: Error1;
+  steps: Steps;
+  result: AgentResult | null;
+  error: Error2;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
@@ -528,10 +643,10 @@ export interface AgentRunOut {
  */
 export interface AuditDetail {
   audit: AuditOut;
-  snapshot?: ProductSnapshot | null;
-  checks?: ListingChecks | null;
-  personas?: Personas;
-  runs?: Runs;
+  snapshot: ProductSnapshot | null;
+  checks: ListingChecks | null;
+  personas: Personas;
+  runs: Runs;
 }
 /**
  * ONE shared Google Shopping call per audit (category query). Only offers whose title contains the
@@ -545,13 +660,106 @@ export interface MarketContext {
   query: Query2;
   offer_count: OfferCount;
   kept_count: KeptCount;
-  amazon_median?: AmazonMedian;
-  band_low?: BandLow;
-  band_high?: BandHigh;
-  min?: Min;
-  p25?: P25;
-  median?: Median;
-  p75?: P75;
-  max?: Max;
-  api_call_id?: ApiCallId;
+  amazon_median: AmazonMedian;
+  band_low: BandLow;
+  band_high: BandHigh;
+  min: Min;
+  p25: P25;
+  median: Median;
+  p75: P75;
+  max: Max;
+  api_call_id: ApiCallId1;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "AuditResults".
+ */
+export interface AuditResults {
+  audit: AuditOut;
+  snapshot: ProductSnapshot | null;
+  checks: ListingChecks | null;
+  score: ScoreRates | null;
+  verdict: Verdict | null;
+  per_query: PerQuery;
+  engines: Engines;
+  picks: Picks;
+  personas: Personas1;
+  runs: Runs1;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "QueryOutcome".
+ */
+export interface QueryOutcome {
+  persona_id: PersonaId5;
+  query: Query3;
+  outcome: Outcome;
+  pick_asin: PickAsin1;
+  organic_position: OrganicPosition2;
+  head_to_head_pick: HeadToHeadPick1;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "EngineStatus".
+ */
+export interface EngineStatus {
+  engine: Engine1;
+  available: Available;
+  answered: Answered;
+  error: Error3;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "PickProduct".
+ */
+export interface PickProduct {
+  asin: Asin5;
+  title: Title7;
+  price: Price3;
+  rating: Rating3;
+  review_count: ReviewCount1;
+  image: Image1;
+  amazons_choice: AmazonsChoice1;
+  has_aplus: HasAplus2;
+  image_count: ImageCount1;
+  picked_by: PickedBy;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "RealAIOut".
+ */
+export interface RealAIOut {
+  engines: Engines1;
+  checks: Checks;
+  personas: Personas2;
+  seller_title: SellerTitle;
+  seller_brand: SellerBrand;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "TrailOut".
+ */
+export interface TrailOut {
+  field: Field;
+  description: Description1;
+  calls: Calls;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "TrailCall".
+ */
+export interface TrailCall {
+  id: Id2;
+  api: Api;
+  endpoint: Endpoint;
+  params: Params;
+  credits: Credits1;
+  cached: Cached1;
+  latency_ms: LatencyMs1;
+  status: Status2;
+  called_at: CalledAt;
+  data_fetched_at: DataFetchedAt;
+}
+export interface Params {
+  [k: string]: unknown;
 }

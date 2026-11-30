@@ -135,11 +135,12 @@ async def build_personas(router: LLMRouter, snap: ProductSnapshot, category: Cat
         out, meta = await router.run_structured("persona", system, prompt, PersonaSetOutput, max_output_tokens=6000,
                                                 temperature=0.8, audit_id=audit_id, user_id=user_id, on_switch=on_switch)
         metas.append(meta)
-        errors = validate(out.personas, lo=lo, hi=hi, category=category, brand_terms=brands)
+        drafts = out.personas[:N_PERSONAS]  # extra personas beyond 8 are ignored, never padded
+        errors = validate(drafts, lo=lo, hi=hi, category=category, brand_terms=brands)
         if not errors:
             held = set(random.Random(audit_id).sample(range(N_PERSONAS), N_HELD_OUT))
             return [Persona(persona_id=f"p{i + 1}", split="held_out" if i in held else "train", **d.model_dump())
-                    for i, d in enumerate(out.personas)], metas
+                    for i, d in enumerate(drafts)], metas
     raise PersonaError("Persona set failed validation twice: " + "; ".join(errors[:6]))
 
 

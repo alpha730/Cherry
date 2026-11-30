@@ -134,6 +134,12 @@ class Settings(BaseSettings):
     # --- Buyer agents (Phase 1): code runs data steps, LLM makes exactly 2 calls per agent
     agent_shortlist_max: int = 5
     agent_query_max_words: int = 8
+    # mention detection: fuzzy share of distinctive product-name tokens in one sentence
+    mention_fuzzy_high: float = 0.75  # >= high: mentioned (fuzzy)
+    mention_fuzzy_low: float = 0.4  # [low, high): ambiguous -> one LLM confirmation
+    # a seller-name token is "generic" (not distinctive) if it appears in >= this share of the live
+    # Amazon category-search titles
+    mention_generic_share: float = 0.2
     market_band_low: float = 0.3  # Google Shopping offers kept only within 0.3x-3x of the Amazon search median
     market_band_high: float = 3.0
     agent_inspect_max: int = 3  # Amazon Product fetched only for the top N ranked shortlisted ASINs

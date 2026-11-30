@@ -13,7 +13,11 @@ from app.pipeline import events
 from app.pipeline.agent import AgentFailed, BuyerAgent
 from app.pipeline.ingest import IngestError, fetch_product
 from app.pipeline.personas import PersonaError, build_personas, category_for, default_price_band
-from app.schemas.agent import AgentStep
+from app.pipeline.personas import brand_terms_for
+from app.pipeline.realai import RealAIRunner
+from app.pipeline.scoring import build_evidence, build_verdict, compute_score, per_query
+from app.schemas.agent import AgentResult, AgentStep
+from app.schemas.product import ProductSnapshot
 from app.scrapingdog.client import ScrapingdogClient, ScrapingdogError, get_scrapingdog
 from app.scrapingdog.normalize import category_words, market_context, search_results
 from app.schemas.product import MarketContext
@@ -110,7 +114,9 @@ class AuditRun:
         # Live Amazon search for the category: its organic prices give the median (market filter) and,
         # when the seller gave none, the price band.
         r = await self.sd.amazon_search(category.category, audit_id=self.audit_id, user_id=self.user_id)
-        organic = [x.price for x in search_results(r.data) if not x.sponsored and x.price]
+        cat_results = search_results(r.data)
+        self.category_titles = [x.title for x in cat_results]
+        organic = [x.price for x in cat_results if not x.sponsored and x.price]
         amazon_median = int(statistics.median(organic)) if organic else None
         # start the single shared Google Shopping call now; agents await it after their own search
         self.market = asyncio.ensure_future(self._market(category.category, amazon_median))
@@ -136,9 +142,32 @@ class AuditRun:
         for p in personas:
             self.ch.publish("persona_created", p.model_dump(mode="json"))
 
-        results = await asyncio.gather(*(self._agent(db, i + 1, p, snap) for i, p in enumerate(personas)))
-        done = sum(1 for ok in results if ok)
+        runner = RealAIRunner(sd=self.sd, router=self.router, snap=snap, brand_terms=brand_terms_for(snap),
+                              category_words=category_words(category.category), audit_id=self.audit_id,
+                              user_id=self.user_id, step=self.audit_step, reference_titles=self.category_titles)
+        real_ai_task = asyncio.ensure_future(runner.run(personas))
+        real_ai_task.add_done_callback(lambda t: None if t.cancelled() or t.exception() else self.ch.publish(
+            "real_ai_done", {"answers": len(t.result()[0]), "mentions": sum(c.mentioned for c in t.result()[0]),
+                             "engines": [e.model_dump() for e in t.result()[1]]}))
+
+        outcomes = await asyncio.gather(*(self._agent(db, i + 1, p, snap) for i, p in enumerate(personas)))
         await asyncio.wait({self.market})  # bounded by the client's own timeout; makes the credit count complete
+        done = sum(1 for _, res, _ in outcomes if res is not None)
+        try:
+            checks, engines = await real_ai_task
+        except Exception as e:  # never hide it
+            log.exception("real-AI checks failed")
+            checks, engines = [], []
+            await self.audit_step(f"Real-AI checks failed: {type(e).__name__}: {e}")
+        if checks:
+            await db.table("real_ai_checks").insert([
+                {"audit_id": self.audit_id, "user_id": self.user_id, "engine": c.engine, "query": c.query,
+                 "mentioned": c.mentioned, "match_method": c.match_method, "matched_text": c.matched_text,
+                 "answer": c.answer, "api_call_id": c.api_call_id} for c in checks]).execute()
+
+        if done:
+            await self._analyse(db, snap, category, personas, outcomes, checks, engines)
+
         # credits from the authoritative log
         rows = (await db.table("api_calls").select("credits").eq("audit_id", self.audit_id).execute()).data
         self.credits = sum(r["credits"] or 0 for r in rows)
@@ -146,14 +175,49 @@ class AuditRun:
         await db.table("audits").update({
             "status": status, "credits_used": self.credits, "finished_at": datetime.now(UTC).isoformat(),
             "error": None if done else "all 8 buyer agents failed"}).eq("id", self.audit_id).execute()
-        payload = {"agents_done": done, "agents_failed": len(results) - done, "credits_used": self.credits,
+        payload = {"agents_done": done, "agents_failed": len(outcomes) - done, "credits_used": self.credits,
                    "duration_s": round(time.perf_counter() - self.t0, 1)}
         if done:
             self.ch.publish("audit_done", payload)
         else:
             self.ch.publish("audit_failed", {**payload, "error": "all 8 buyer agents failed"})
 
-    async def _agent(self, db, index: int, persona, snap) -> bool:
+    async def _analyse(self, db, snap, category, personas, outcomes, checks, engines) -> None:
+        results: dict[str, AgentResult] = {pid: res for pid, res, _ in outcomes if res is not None}
+        search_flags: dict[str, dict[str, dict]] = {}
+        inspected: dict[str, list[str]] = {}
+        queries_used: dict[str, str] = {}
+        for pid, _res, steps in outcomes:
+            for st in steps:
+                d = st.get("data") or {}
+                if st["step_type"] == "search" and d.get("results"):
+                    search_flags[pid] = {x["asin"]: x for x in d["results"]}
+                    queries_used[pid] = d.get("query") or queries_used.get(pid, "")
+                if st["step_type"] == "inspect":
+                    inspected[pid] = d.get("inspected") or []
+        asins = sorted({a for lst in inspected.values() for a in lst} | {r.pick_asin for r in results.values() if r.pick_asin})
+        prod_rows = (await db.table("products").select("asin,snapshot").eq("domain", "in").in_("asin", asins).execute()).data if asins else []
+        products = {r["asin"]: ProductSnapshot.model_validate(r["snapshot"]) for r in prod_rows}
+        products[snap.asin] = snap
+        market = self.market.result() if self.market and self.market.done() and not self.market.exception() else None
+
+        rows = build_evidence(seller=snap, category_words=category_words(category.category), personas=personas,
+                              results=results, search_flags=search_flags, products=products, inspected=inspected,
+                              market=market)
+        verdict = await build_verdict(self.router, rows, results, audit_id=self.audit_id, user_id=self.user_id)
+        self.ch.publish("verdict_done", {"reasons": len(verdict.reasons), "dropped": len(verdict.dropped_reasons),
+                                         "error": verdict.error})
+        score = compute_score(snap.asin, results, checks)
+        pq = per_query(snap.asin, personas, results, queries_used)
+        await db.table("verdicts").upsert({
+            "audit_id": self.audit_id, "user_id": self.user_id,
+            "data": {"verdict": verdict.model_dump(mode="json"), "per_query": [q.model_dump() for q in pq],
+                     "engines": [e.model_dump() for e in engines],
+                     "real_ai": [c.model_dump(mode="json") for c in checks]},
+            "score": score.model_dump(mode="json")}, on_conflict="audit_id").execute()
+        self.ch.publish("score_done", score.model_dump(mode="json"))
+
+    async def _agent(self, db, index: int, persona, snap) -> tuple[str, AgentResult | None, list[dict]]:
         s = get_settings()
         row = (await db.table("agent_runs").insert({"audit_id": self.audit_id, "user_id": self.user_id,
                                                     "persona_id": persona.persona_id, "phase": "before",
@@ -178,9 +242,9 @@ class AuditRun:
             await db.table("agent_runs").update({"status": "failed", "error": reason[:2000], "steps": steps,
                                                  "finished_at": datetime.now(UTC).isoformat()}).eq("id", row["id"]).execute()
             self.ch.publish("agent_failed", {"persona_id": persona.persona_id, "error": reason})
-            return False
+            return persona.persona_id, None, steps
         await db.table("agent_runs").update({"status": "done", "result": result.model_dump(mode="json"), "steps": steps,
                                              "finished_at": datetime.now(UTC).isoformat()}).eq("id", row["id"]).execute()
         self.ch.publish("agent_done", {**result.model_dump(mode="json"), "llm_seconds": round(agent.llm_seconds, 1),
                                        "llm_calls": agent.llm_calls})
-        return True
+        return persona.persona_id, result, steps

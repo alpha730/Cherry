@@ -214,7 +214,9 @@ class BuyerAgent:
                  "your product only as a sponsored result" if hit else "your product not in the results")
         await self.emit("search", f"Searched Amazon.in for “{self.query}”: {len(results)} products, {where}",
                         {"result_count": len(results), "discovered": bool(hit), "organic_position": pos,
-                         "cached": r.cached, "api_call_id": r.api_call_id, "query": self.query})
+                         "cached": r.cached, "api_call_id": r.api_call_id, "query": self.query,
+                         "results": [{"asin": x.asin, "organic_position": x.organic_position, "sponsored": x.sponsored,
+                                      "has_prime": x.has_prime, "price": x.price} for x in results]})
         return {"search": results, "discovered": hit is not None, "organic_position": pos}
 
     async def n_widen(self, st: State) -> State:

@@ -135,7 +135,8 @@ class ScrapingdogClient:
         await self.http.aclose()
 
     async def call(self, api: Api, params: dict, *, audit_id: str | None = None,
-                   user_id: str | None = None, use_cache: bool = True) -> SDResult:
+                   user_id: str | None = None, use_cache: bool = True,
+                   max_retries: int | None = None) -> SDResult:
         s = get_settings()
         public = strip_secret_params(build_params(api, params))
         key = cache_key_for(api, public)
@@ -151,7 +152,7 @@ class ScrapingdogClient:
                 call_id = await self._log(CallRecord(api, public, key, True, 0, 0, 200, None, audit_id, user_id))
                 return SDResult(hit, True, 0, 0, call_id)
 
-        attempts = s.scrapingdog_max_retries + 1
+        attempts = (s.scrapingdog_max_retries if max_retries is None else max_retries) + 1
         last_err: ScrapingdogError | None = None
         t0 = time.perf_counter()
         for attempt in range(attempts):

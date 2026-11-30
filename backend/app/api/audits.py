@@ -6,7 +6,10 @@ from app.core.supabase import get_service_client
 from app.pipeline import events
 from app.pipeline.audit import start_audit
 from app.schemas.agent import Persona
-from app.schemas.api import AgentRunOut, AuditCreate, AuditDetail, AuditOut
+from app.schemas.analysis import EngineStatus, PickProduct, QueryOutcome, RealAICheck, ScoreRates, Verdict
+from app.schemas.api import (AgentRunOut, AuditCreate, AuditDetail, AuditOut, AuditResults, RealAIOut,
+                             TrailCall, TrailOut)
+from app.scrapingdog.http import ENDPOINTS
 from app.schemas.product import ListingChecks, ProductSnapshot
 
 router = APIRouter(prefix="/audits", tags=["audits"])
@@ -96,3 +99,96 @@ async def stream_audit(audit_id: str, user: CurrentUser = Depends(current_user_s
             yield events.Event(2, name, {"credits_used": detail.audit.credits_used, "error": detail.audit.error}).sse()
 
     return StreamingResponse(replay(), media_type="text/event-stream", headers=headers)
+
+
+# ----------------------------------------------------------------- Phase 2 endpoints
+async def _verdict_row(db, audit_id: str, user_id: str) -> dict | None:
+    rows = (await db.table("verdicts").select("data,score").eq("audit_id", audit_id).eq("user_id", user_id).execute()).data
+    return rows[0] if rows else None
+
+
+@router.get("/{audit_id}/results", response_model=AuditResults)
+async def audit_results(audit_id: str, user: CurrentUser = Depends(current_user)) -> AuditResults:
+    db = await get_service_client()
+    detail = await _detail(db, audit_id, user.id)
+    v = await _verdict_row(db, audit_id, user.id)
+    data = (v or {}).get("data") or {}
+    picks_by: dict[str, list[str]] = {}
+    for r in detail.runs:
+        if r.result and r.result.pick_asin and detail.snapshot and r.result.pick_asin != detail.snapshot.asin:
+            picks_by.setdefault(r.result.pick_asin, []).append(r.persona_id)
+    picks: list[PickProduct] = []
+    if picks_by:
+        rows = (await db.table("products").select("asin,snapshot").eq("domain", "in").in_("asin", list(picks_by)).execute()).data
+        for row in rows:
+            sn = ProductSnapshot.model_validate(row["snapshot"])
+            picks.append(PickProduct(asin=sn.asin, title=sn.title, price=sn.price, rating=sn.rating,
+                                     review_count=sn.review_count, image=sn.main_image,
+                                     amazons_choice=sn.badges.amazons_choice, has_aplus=sn.has_aplus,
+                                     image_count=len(sn.images), picked_by=picks_by[sn.asin]))
+        picks.sort(key=lambda x: -len(x.picked_by))
+    return AuditResults(
+        audit=detail.audit, snapshot=detail.snapshot, checks=detail.checks,
+        score=ScoreRates.model_validate(v["score"]) if v and v.get("score") else None,
+        verdict=Verdict.model_validate(data["verdict"]) if data.get("verdict") else None,
+        per_query=[QueryOutcome.model_validate(q) for q in data.get("per_query") or []],
+        engines=[EngineStatus.model_validate(e) for e in data.get("engines") or []],
+        picks=picks, personas=detail.personas, runs=detail.runs)
+
+
+@router.get("/{audit_id}/real-ai", response_model=RealAIOut)
+async def audit_real_ai(audit_id: str, user: CurrentUser = Depends(current_user)) -> RealAIOut:
+    db = await get_service_client()
+    detail = await _detail(db, audit_id, user.id)
+    v = await _verdict_row(db, audit_id, user.id)
+    data = (v or {}).get("data") or {}
+    return RealAIOut(engines=[EngineStatus.model_validate(e) for e in data.get("engines") or []],
+                     checks=[RealAICheck.model_validate(c) for c in data.get("real_ai") or []],
+                     personas=detail.personas,
+                     seller_title=detail.snapshot.title if detail.snapshot else None,
+                     seller_brand=detail.snapshot.brand if detail.snapshot else None)
+
+
+@router.get("/{audit_id}/trail", response_model=TrailOut)
+async def audit_trail(audit_id: str, field: str, user: CurrentUser = Depends(current_user)) -> TrailOut:
+    """The Scrapingdog call(s) behind a number. field: product:<ASIN> | search:<persona_id> | market |
+    ai_mode:<persona_id> | chatgpt:<persona_id>."""
+    db = await get_service_client()
+    detail = await _detail(db, audit_id, user.id)
+    q = db.table("api_calls").select("*").eq("audit_id", audit_id).order("id")
+    kind, _, arg = field.partition(":")
+    if kind == "product" and arg:
+        q = q.eq("api", "amazon_product").eq("params->>asin", arg)
+        desc = f"Amazon Product API for ASIN {arg}"
+    elif kind == "search" and arg:
+        v = await _verdict_row(db, audit_id, user.id)
+        used = {x["persona_id"]: x["query"] for x in ((v or {}).get("data") or {}).get("per_query") or []}
+        persona = next((p for p in detail.personas if p.persona_id == arg), None)
+        if not persona:
+            raise HTTPException(404, "unknown persona")
+        queries = list(dict.fromkeys([persona.query, used.get(arg, persona.query)]))
+        q = q.eq("api", "amazon_search").in_("params->>query", queries)
+        desc = f"Amazon Search API for \u201c{queries[-1]}\u201d"
+    elif kind == "market":
+        q = q.eq("api", "google_shopping")
+        desc = "Google Shopping API (one shared call per audit)"
+    elif kind in ("ai_mode", "chatgpt") and arg:
+        v = await _verdict_row(db, audit_id, user.id)
+        ids = [c["api_call_id"] for c in (((v or {}).get("data") or {}).get("real_ai") or [])
+               if c["engine"] == kind and c["persona_id"] == arg and c.get("api_call_id")]
+        q = q.eq("api", "google_ai_mode" if kind == "ai_mode" else "chatgpt").in_("id", ids or [-1])
+        desc = f"{'Google AI Mode' if kind == 'ai_mode' else 'ChatGPT'} API for {arg}"
+    else:
+        raise HTTPException(422, "unknown trail field")
+    rows = (await q.execute()).data
+    keys = list({r["cache_key"] for r in rows if r.get("cache_key")})
+    fetched = {}
+    if keys:
+        crow = (await db.table("api_cache").select("cache_key,created_at").in_("cache_key", keys).execute()).data
+        fetched = {c["cache_key"]: c["created_at"] for c in crow}
+    return TrailOut(field=field, description=desc, calls=[
+        TrailCall(id=r["id"], api=r["api"], endpoint=f"https://api.scrapingdog.com{ENDPOINTS.get(r['api'], '')}",
+                  params=r["params"], credits=r["credits"], cached=r["cached"], latency_ms=r.get("latency_ms"),
+                  status=r.get("status"), called_at=r["created_at"],
+                  data_fetched_at=fetched.get(r.get("cache_key")) if r["cached"] else r["created_at"])
+        for r in rows])

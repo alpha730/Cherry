@@ -5,13 +5,16 @@ import type { AgentStep } from "@/lib/types";
 import type { AgentView } from "@/lib/use-audit-stream";
 import { cn } from "@/lib/utils";
 
-interface Pick {
-  asin: string;
-  title: string;
-  price?: number | null;
-  image?: string | null;
-  reason?: string | null;
+/** Cut at a word boundary with an ellipsis; callers put the full text in a title attribute. */
+export function shortName(t: string, n = 60): string {
+  const s = t.replace(/\s+/g, " ").trim();
+  if (s.length <= n) return s;
+  const cut = s.slice(0, n).replace(/\s+\S*$/, "").replace(/[\s,|\-–(]+$/, "");
+  return (cut || s.slice(0, n)) + "…";
 }
+
+// steps shown elsewhere: market range is in the audit header, head-to-head is in the card footer
+const HIDDEN_STEPS = new Set(["widen", "head_to_head"]);
 
 function lastOf(steps: AgentStep[], type: string): AgentStep | undefined {
   return [...steps].reverse().find((s) => s.step_type === type);
@@ -21,10 +24,10 @@ export function AgentCard({ view, sellerAsin }: { view: AgentView; sellerAsin?: 
   const { persona: p, steps, result, error } = view;
   const decide = lastOf(steps, "decide");
   const h2h = lastOf(steps, "head_to_head");
-  const decideData = decide?.data as { pick?: Pick; dropped_reasons?: unknown[]; reasked?: boolean } | undefined;
-  const pick = decideData?.pick;
+  const decideData = decide?.data as { dropped_reasons?: unknown[]; reasked?: boolean } | undefined;
+  const pick = view.pick;
   const dropped = decideData?.dropped_reasons?.length ?? 0;
-  const h2hPick = (h2h?.data as { pick?: Pick; is_seller?: boolean } | undefined);
+  const h2hData = h2h?.data as { is_seller?: boolean; reason?: string | null } | undefined;
 
   let badge: { text: string; cls: string } | null = null;
   if (result) {
@@ -51,11 +54,11 @@ export function AgentCard({ view, sellerAsin }: { view: AgentView; sellerAsin?: 
       </p>
 
       <ol className="mt-3 space-y-1.5 text-[13px]">
-        {steps.map((s, i) => (
+        {steps.filter((s) => !HIDDEN_STEPS.has(s.step_type)).map((s, i) => (
           <li key={i} className={cn("flex gap-2", s.step_type === "model_switch" ? "text-warning" : "text-ink-2")}>
             {s.step_type === "model_switch" ? <ArrowRightLeft className="mt-0.5 size-3.5 shrink-0" />
               : <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-success" />}
-            <span>{s.message}</span>
+            <span title={s.message}>{s.message}</span>
           </li>
         ))}
         {!result && !error && (
@@ -76,7 +79,7 @@ export function AgentCard({ view, sellerAsin }: { view: AgentView; sellerAsin?: 
               {pick.image && <img src={pick.image} alt="" className="max-h-full max-w-full object-contain" />}
             </div>
             <div className="min-w-0 text-[13px]">
-              <p className="line-clamp-1 font-medium">{pick.title}</p>
+              <p className="font-medium" title={pick.title}>{shortName(pick.title)}</p>
               <p className="text-ink-2">{inr(pick.price)}</p>
               {pick.reason && <p className="mt-0.5 line-clamp-2 text-muted-foreground">{pick.reason}</p>}
             </div>
@@ -86,9 +89,12 @@ export function AgentCard({ view, sellerAsin }: { view: AgentView; sellerAsin?: 
               {dropped} reason{dropped > 1 ? "s" : ""} dropped: quoted values were not found in the product data.
             </p>
           )}
-          {h2hPick?.pick && (
-            <p className="mt-2 text-xs text-ink-2">
-              Shown your product head-to-head: {h2hPick.is_seller ? "would pick yours" : `still prefers ${h2hPick.pick.title.slice(0, 40)}…`}
+          {h2hData && (
+            <p className="mt-2 rounded-md bg-muted px-2.5 py-1.5 text-xs text-ink-2" title={h2hData.reason ?? undefined}>
+              Head-to-head vs your product:{" "}
+              {h2hData.is_seller
+                ? <b className="text-success">switched to yours</b>
+                : <>kept <span title={pick.title}>{shortName(pick.title, 40)}</span></>}
             </p>
           )}
         </div>

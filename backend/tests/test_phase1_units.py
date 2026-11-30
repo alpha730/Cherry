@@ -94,3 +94,23 @@ def test_validate_query_word_limit_brand_category():
     assert "max 8" in probs
     assert "brand" in " ".join(validate_query("pigeon cooker", category=cat, brand_terms=["pigeon"]))
     assert "category" in " ".join(validate_query("cheap kitchen item", category=cat, brand_terms=[]))
+
+
+
+def test_head_to_head_compares_own_final_pick_only():
+    from app.pipeline.agent import h2h_pair
+    inspected = [CompactRecord(asin="VOLANTIS1", title="Volantis Mixer", price=1999),
+                 CompactRecord(asin="AJANTA001", title="Ajanta Mixer", price=1799),
+                 CompactRecord(asin="BAJAJ0001", title="Bajaj Mixer", price=2199)]
+    seller = CompactRecord(asin="SELLER0001", title="Seller Mixer", price=2099)
+    pair = h2h_pair(inspected, "VOLANTIS1", seller)
+    assert set(pair) == {"VOLANTIS1", "SELLER0001"}  # Ajanta / Bajaj are never in the head-to-head
+
+
+def test_short_title_cuts_at_word_boundary():
+    from app.pipeline.agent import short_title
+    t = "Longway Super Pro Juicer Mixer Grinder | Up to 750W Max Output Powerful Motor"
+    out = short_title(t, 40)
+    assert out.endswith("…") and len(out) <= 41 and not out[:-1].endswith(" ")
+    assert t.startswith(out[:-1]) and out[:-1].split()[-1] in t.split()
+    assert short_title("Short name", 40) == "Short name"

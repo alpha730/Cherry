@@ -30,8 +30,9 @@ NON_SPEC_KEYS = {
 SPEC_RX = re.compile(r"\b\d+(?:\.\d+)?\s?(?:w|watt|watts|l|ltr|litre|litres|liter|ml|kg|g|jar|jars|inch|cm|mm|rpm|hp|v)\b", re.I)
 
 
-def _f(x) -> float:
-    return float(round(x, 1))
+def _f(x) -> int | float:
+    v = round(float(x), 1)
+    return int(v) if v == int(v) else v
 
 
 def _pct(a: float, b: float) -> float:
@@ -107,10 +108,11 @@ def build_evidence(*, seller: ProductSnapshot, category_words: list[str], person
                 if k.lower().strip() not in NON_SPEC_KEYS:
                     have[k] += 1
         seller_keys = {k.lower() for k in seller.product_information}
-        missing = sorted([k for k, c in have.items() if c >= 2 and k.lower() not in seller_keys], key=lambda k: -have[k])
+        min_w = get_settings().gap_spec_min_winners
+        missing = sorted([k for k, c in have.items() if c >= min_w and k.lower() not in seller_keys], key=lambda k: -have[k])
         if missing:
             rows.append(EvidenceRow(
-                key="spec_coverage", signal="Specs listed by ≥2 winning products but missing from yours",
+                key="spec_coverage", signal=f"Specs listed by ≥{min_w} winning products but missing from yours",
                 seller_value=f"missing {len(missing)}: {', '.join(missing[:8])}",
                 competitor_value="; ".join(f"{k}: {have[k]} of {len(distinct_comp)}" for k in missing[:8]),
                 numbers=[len(missing), len(distinct_comp), *[have[k] for k in missing[:8]]],
@@ -179,7 +181,48 @@ def build_evidence(*, seller: ProductSnapshot, category_words: list[str], person
             numbers=[seller.price, market.min, market.max, market.median, market.kept_count, _pct(seller.price, market.median),
                      abs(_pct(seller.price, market.median))],
             agents=[], fixable_by="business", trail=["market"]))
+    mark_seller_behind(rows, seller=seller, results=results, products=products, comp=distinct_comp)
     return rows
+
+
+def mark_seller_behind(rows: list[EvidenceRow], *, seller: ProductSnapshot, results: dict[str, AgentResult],
+                       products: dict[str, ProductSnapshot], comp: list[str]) -> None:
+    """seller_behind=True only past the minimum gaps in config (pure code on the row's own data)."""
+    s = get_settings()
+    maj = s.gap_majority_share
+    k = len(comp)
+    for r in rows:
+        if r.key == "price":
+            r.seller_behind = r.numbers[3] > s.gap_price_pct  # % above the candidates' median
+        elif r.key == "rating":
+            r.seller_behind = (r.numbers[1] - r.numbers[0]) >= s.gap_rating - 1e-9
+        elif r.key == "reviews":
+            r.seller_behind = r.numbers[0] < s.gap_reviews_share * r.numbers[1]
+        elif r.key == "spec_coverage":
+            r.seller_behind = r.numbers[0] > 0  # rows only list specs stated by >= gap_spec_min_winners winners
+        elif r.key == "discovery":
+            r.seller_behind = (r.numbers[0] / r.numbers[1]) < maj if r.numbers[1] else False
+        elif r.key == "title" and k:
+            sf = [v.strip() for v in r.seller_value.split(";")[0].split(",")]
+            seller_has = [x.endswith("yes") for x in sf]
+            r.seller_behind = any((not has) and (r.numbers[2 + i] / k) > maj for i, has in enumerate(seller_has))
+        elif r.key == "images" and k:
+            r.seller_behind = r.numbers[0] < r.numbers[1]
+        elif r.key == "aplus" and k:
+            r.seller_behind = (not seller.has_aplus) and (r.numbers[0] / k) > maj
+        elif r.key == "amazons_choice" and k:
+            r.seller_behind = (not seller.badges.amazons_choice) and (r.numbers[0] / k) > maj
+        elif r.key == "prime" and r.numbers[1]:
+            r.seller_behind = r.seller_value != "yes" and (r.numbers[0] / r.numbers[1]) > maj
+        elif r.key == "ads" and r.numbers[1]:
+            r.seller_behind = (r.numbers[0] / r.numbers[1]) > maj
+        elif r.key == "market":
+            r.seller_behind = r.numbers[5] > s.gap_price_pct
+        else:
+            r.seller_behind = False
+
+
+NO_WEAKNESS = "No clear listing weakness found; buyers chose competitors on brand or preference."
 
 
 # ------------------------------------------------------------------------- verdict
@@ -211,13 +254,16 @@ def faithful(reason_text: str, allowed: set[float]) -> list[float]:
 
 async def build_verdict(router: LLMRouter, rows: list[EvidenceRow], results: dict[str, AgentResult],
                         *, audit_id: str, user_id: str) -> Verdict:
-    keyed = {r.key: r for r in rows}
-    allowed = {round(abs(float(x)), 1) for r in rows for x in r.numbers} | {float(len(results))}
-    for r in rows:
+    behind = [r for r in rows if r.seller_behind]
+    if not behind:
+        return Verdict(evidence_table=rows, summary=NO_WEAKNESS)
+    keyed = {r.key: r for r in behind}  # the verdict may cite ONLY seller_behind rows
+    allowed = {round(abs(float(x)), 1) for r in behind for x in r.numbers} | {float(len(results))}
+    for r in behind:
         allowed.add(float(len(r.agents)))
     agent_view = [{"persona_id": pid, "pick_asin": r.pick_asin, "discovered": r.discovered, "deciding_factor": r.deciding_factor,
                    "reasons": r.per_candidate_reasons} for pid, r in sorted(results.items())]
-    user = "\n".join([data_block("evidence_table", json.dumps([r.model_dump() for r in rows], ensure_ascii=False)),
+    user = "\n".join([data_block("evidence_table", json.dumps([r.model_dump() for r in behind], ensure_ascii=False)),
                       data_block("agent_results", json.dumps(agent_view, ensure_ascii=False))])
     try:
         out, _ = await router.run_structured("verdict", VERDICT_SYSTEM, user, VerdictOutput, max_output_tokens=4000,
@@ -228,7 +274,7 @@ async def build_verdict(router: LLMRouter, rows: list[EvidenceRow], results: dic
     for vr in out.reasons:
         keys = [k for k in vr.evidence_keys if k in keyed]
         if not keys:
-            dropped.append(DroppedReason(reason=vr.reason, why="cites no evidence row that exists"))
+            dropped.append(DroppedReason(reason=vr.reason, why="cites no evidence row where the seller is behind"))
             continue
         bad = faithful(vr.reason, allowed)
         if bad:
@@ -241,7 +287,8 @@ async def build_verdict(router: LLMRouter, rows: list[EvidenceRow], results: dic
                            fixable_by=keyed[keys[0]].fixable_by if vr.fixable_by not in {keyed[k].fixable_by for k in keys}
                            else vr.fixable_by,
                            confidence=max(0.0, min(1.0, vr.confidence))))
-    return Verdict(evidence_table=rows, reasons=kept[:3], dropped_reasons=dropped)
+    return Verdict(evidence_table=rows, reasons=kept[:3], dropped_reasons=dropped,
+                   summary=None if kept else NO_WEAKNESS)
 
 
 # --------------------------------------------------------------------------- score
@@ -253,12 +300,13 @@ def compute_score(seller_asin: str, results: dict[str, AgentResult], checks: lis
     p = sum(r.pick_asin == seller_asin for r in results.values())
     answers = len(checks)
     mentions = sum(c.mentioned for c in checks)
+    brand_only = sum(c.brand_mentioned and not c.mentioned for c in checks)
     D, S, P = (d / n, sh / n, p / n) if n else (0.0, 0.0, 0.0)
     R = mentions / answers if answers else 0.0
     score = 100 * (s.weight_discovery * D + s.weight_shortlist * S + s.weight_pick * P + s.weight_real_ai * R)
     return ScoreRates(discovery=round(D, 4), shortlist=round(S, 4), pick=round(P, 4), real_ai=round(R, 4),
                       cherry_score=round(score, 1), n_agents=n, discovered_n=d, shortlisted_n=sh, picked_n=p,
-                      real_ai_mentions=mentions, real_ai_answers=answers,
+                      real_ai_mentions=mentions, real_ai_answers=answers, real_ai_brand_only=brand_only,
                       weights={"discovery": s.weight_discovery, "shortlist": s.weight_shortlist,
                                "pick": s.weight_pick, "real_ai": s.weight_real_ai})
 

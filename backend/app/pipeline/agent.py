@@ -61,6 +61,21 @@ class State(TypedDict, total=False):
     h2h_reason_ok: bool
 
 
+def short_title(title: str, n: int = 60) -> str:
+    """Cut at a word boundary and add an ellipsis (full title stays in step data)."""
+    t = " ".join((title or "").split())
+    if len(t) <= n:
+        return t
+    cut = t[:n].rsplit(" ", 1)[0].rstrip(" ,|-–(")
+    return (cut or t[:n]) + "…"
+
+
+def h2h_pair(inspected: list[CompactRecord], pick_asin: str, seller_rec: CompactRecord) -> dict[str, CompactRecord]:
+    """Head-to-head = the agent's OWN final pick vs the seller's product (nothing else)."""
+    pick = next(r for r in inspected if r.asin == pick_asin)
+    return {pick.asin: pick, seller_rec.asin: seller_rec}
+
+
 def _inr(v: int | None) -> str:
     return f"₹{v:,}" if v is not None else "no price"
 
@@ -110,9 +125,9 @@ DECIDE_SYSTEM = (
 )
 
 H2H_SYSTEM = (
-    "You are the Indian online shopper described in the persona. Besides your top candidates there is one more "
-    "product you did not see in your search. Compare all of them and pick ONE to buy. quoted_values must be "
-    "copied exactly from the records."
+    "You are the Indian online shopper described in the persona. You already chose `your_pick`. There is one more "
+    "product (`other_product`) you did not see in your search. Compare these TWO and pick ONE to buy: pick_asin must "
+    "be one of their two ASINs. quoted_values must be copied exactly from the records."
 )
 
 QUERY_SYSTEM = (
@@ -221,15 +236,8 @@ class BuyerAgent:
 
     async def n_widen(self, st: State) -> State:
         """Use the audit's single shared Google Shopping result (waiting for it is Scrapingdog time)."""
-        m = await asyncio.shield(self.market)
-        if m is None or m.kept_count < 2:
-            await self.emit("widen", "No comparable Google Shopping prices for this category; deciding on Amazon data only",
-                            {"market": None if m is None else m.model_dump()})
-            return {"market": None}
-        await self.emit("widen", f"Market price range (Google Shopping, {m.kept_count} comparable offers): "
-                                 f"{_inr(m.min)}–{_inr(m.max)}, median {_inr(m.median)}",
-                        {"market": m.model_dump()})
-        return {"market": m}
+        m = await asyncio.shield(self.market)  # shown once in the audit header, not per agent card
+        return {"market": m if m is not None and m.kept_count >= 2 else None}
 
     async def n_shortlist(self, st: State) -> State:
         n = get_settings().agent_shortlist_max
@@ -320,7 +328,7 @@ class BuyerAgent:
         out = out.model_copy(update={"top3": top3})
         chosen = recs[out.pick_asin]
         who = "your product" if out.pick_asin == self.seller.asin else "a competitor"
-        await self.emit("decide", f"Picked {who}: {chosen.title[:70]} ({_inr(chosen.price)})", {
+        await self.emit("decide", f"Picked {who}: {short_title(chosen.title)} ({_inr(chosen.price)})", {
             "pick_asin": out.pick_asin, "top3": top3, "deciding_factor": out.deciding_factor, "quote_check": qc,
             "reasked": reasked, "dropped_reasons": dropped, "is_seller": out.pick_asin == self.seller.asin,
             "pick": {"asin": chosen.asin, "title": chosen.title, "price": chosen.price, "stars": chosen.stars,
@@ -329,15 +337,15 @@ class BuyerAgent:
         return {"decision": out, "kept": kept}
 
     async def n_head_to_head(self, st: State) -> State:
-        recs = [r for r in st["inspected"] if r.asin in st["decision"].top3]
+        own_pick = st["decision"].pick_asin
         seller_rec = compact_from_snapshot(self.seller, None)
-        allrecs = {r.asin: r for r in [*recs, seller_rec]}
+        allrecs = h2h_pair(st["inspected"], own_pick, seller_rec)
         user = "\n".join([self.persona_block(),
-                          data_block("your_top_candidates", json.dumps([r.model_dump(exclude_none=True) for r in recs], ensure_ascii=False)),
+                          data_block("your_pick", json.dumps(allrecs[own_pick].model_dump(exclude_none=True), ensure_ascii=False)),
                           data_block("other_product", json.dumps(seller_rec.model_dump(exclude_none=True), ensure_ascii=False))])
         out: HeadToHeadOutput = await self.llm(H2H_SYSTEM, user, HeadToHeadOutput, max_tokens=2000)
         if out.pick_asin not in allrecs:
-            await self.emit("head_to_head", f"Head-to-head answer named an unknown product ({out.pick_asin}); ignored",
+            await self.emit("head_to_head", f"Head-to-head answer named a product outside the comparison ({out.pick_asin}); ignored",
                             {"pick_asin": out.pick_asin})
             return {"h2h": None}
         bad = unverified_quotes(out.quoted_values, list(allrecs.values()))
@@ -349,11 +357,11 @@ class BuyerAgent:
                 out = retry
         ok = bool(out.quoted_values) and not unverified_quotes(out.quoted_values, list(allrecs.values()))
         won = out.pick_asin == self.seller.asin
-        msg = f"Head-to-head with your product: {'picked yours' if won else 'still picked ' + allrecs[out.pick_asin].title[:50]}"
+        msg = (f"Head-to-head with your product: {'switched to yours' if won else 'kept ' + short_title(allrecs[own_pick].title, 50)}")
         if not ok:
             msg += " (reason dropped: its quotes were not in the product data)"
         await self.emit("head_to_head", msg, {
-            "pick_asin": out.pick_asin, "reason": out.reason if ok else None,
+            "pick_asin": out.pick_asin, "compared_with": own_pick, "reason": out.reason if ok else None,
             "quoted_values": out.quoted_values if ok else [], "is_seller": won,
             "pick": {"asin": out.pick_asin, "title": allrecs[out.pick_asin].title,
                      "price": allrecs[out.pick_asin].price, "image": self.images.get(out.pick_asin)}})

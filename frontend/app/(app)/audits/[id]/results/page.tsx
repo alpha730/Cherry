@@ -74,7 +74,9 @@ export default function ResultsPage() {
         <h2 className="mb-3 font-heading text-lg font-semibold">Top reasons you lost</h2>
         {r.verdict?.error && <p className="mb-3 rounded-lg border border-warning/30 bg-warning-bg p-3 text-sm text-warning">{r.verdict.error}</p>}
         {r.verdict && r.verdict.reasons.length === 0 && !r.verdict.error && (
-          <p className="text-sm text-ink-2">No loss reason passed the evidence check for this audit.</p>
+          <p className="rounded-lg border border-border bg-card p-3 text-sm text-ink-2">
+            {r.verdict.summary ?? "No loss reason passed the evidence check for this audit."}
+          </p>
         )}
         <div className="grid gap-4 md:grid-cols-3">
           {r.verdict?.reasons.map((x, i) => <ReasonCard key={i} reason={x} rows={rows} n={s.n_agents} />)}
@@ -132,7 +134,7 @@ export default function ResultsPage() {
             {(r.verdict?.evidence_table ?? []).map((e) => (
               <li key={e.key} className="rounded-lg border border-border bg-card p-3 text-sm">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium">{e.signal}</span>
+                  <span className="font-medium">{e.signal}{e.seller_behind && <span className="ml-2 rounded bg-accent px-1.5 py-0.5 text-[11px] text-accent-foreground">you&apos;re behind</span>}</span>
                   <span className={cn("rounded-full px-2 py-0.5 text-xs", TAG[e.fixable_by].cls)}>{TAG[e.fixable_by].label}</span>
                 </div>
                 <p className="mt-1 text-ink-2">
@@ -173,6 +175,11 @@ function Funnel({ s, chatgptUnavailable, chatgptError }: { s: ScoreRates; chatgp
         <p className="flex gap-2 rounded-lg bg-muted p-2.5 text-xs text-ink-2">
           <Info className="mt-0.5 size-3.5 shrink-0" />
           ChatGPT check unavailable{chatgptError ? ` (${chatgptError})` : ""}. Real-AI rate uses the {s.real_ai_answers} Google AI Mode answers received.
+        </p>
+      )}
+      {s.real_ai_brand_only > 0 && (
+        <p className="text-xs text-ink-2">
+          Your brand (but not this product) appeared in {s.real_ai_brand_only} more answer{s.real_ai_brand_only > 1 ? "s" : ""}; brand-only mentions don&apos;t count toward the score.
         </p>
       )}
     </div>

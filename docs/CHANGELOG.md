@@ -2,6 +2,16 @@
 
 Schema, contract and architecture changes. Newest first.
 
+## 2026-11-30 — Phase 2 decisions + live-screen fixes
+- **Mention = the seller's product**: ASIN/link, or brand + distinctive model words (share ≥ `mention_fuzzy_high`) in one sentence; brand + some model words → one LLM confirmation (quote compared ignoring markdown). Brand alone → `brand_mentioned` ("your brand appears, but not this product"), **not counted in R**. `ScoreRates.real_ai_brand_only` added.
+- **`seller_behind`** on evidence rows, gaps in config: price > 5% above the candidates' median, rating ≥ 0.2 lower, reviews < 50% of the winners' median, a spec stated by ≥ 2 winners. Other rows (discovery, title, images, A+, Amazon's Choice, Prime, ads, market) use "seller lacks what > 50% of winners have" (`gap_majority_share`). The verdict sees and may cite **only** seller_behind rows; none → "No clear listing weakness found; buyers chose competitors on brand or preference."
+- **`REAL_AI_QUERIES`** (default 4 = 2 train + 2 held-out; 8 for the demo); R over answers fetched.
+- Evidence numbers keep integers (no "2199.0" in reasons).
+- Agent failure reasons are persisted in `agent_runs.error`; evaluation runs use the permanent `cherry-eval@example.com` user (password reset per run, never stored).
+- **Head-to-head compares the agent's OWN final pick vs the seller only** (was: its top 3 + seller). Test added.
+- **SSE**: `retry: 3000` hint, `Cache-Control: no-cache, no-transform`, `X-Accel-Buffering: no`, 15 s heartbeat; reconnect resumes by Last-Event-ID from the live channel, else replays from the DB with credits re-read from `api_calls`.
+- **Agent cards**: no per-card market step (header only); head-to-head only in the card footer; names cut at a word boundary with "…" and full name on hover; every finished agent shows its pick card (pick data also sent in `agent_done`).
+
 ## 2026-11-30 — Phase 2 (score, verdict, real AI)
 - **Storage without a migration**: score/rates are stored in `verdicts.score` (ScoreRates incl. counts and weights) and the verdict, evidence table, per-query outcomes, engine status and full Real-AI checks in `verdicts.data` — instead of new `audits.score` / `audits.rates` columns. Audit status stays `done` (= complete). `real_ai_checks` rows are also written.
 - **Real AI**: Google AI Mode for all 8 queries (answer text = `markdown`; links from `references`, `text_blocks[].citation_links/links/inline_product`, `shopping_results`). ChatGPT: one probe per audit with no retries; fans out only if it answers (still empty on every live audit → "ChatGPT check unavailable", R over AI Mode answers).

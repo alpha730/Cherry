@@ -41,31 +41,38 @@ def distinctive_tokens(snap: ProductSnapshot, brand_terms: list[str], category_w
 
 def detect(answer: str, links: list[str], snap: ProductSnapshot, *, brand_terms: list[str],
            category_words: list[str], reference_titles: list[str] | None = None) -> MentionResult:
+    """Product-level mention:
+      exact        ASIN (or an Amazon link with it) in the answer or its links
+      brand_model  brand + distinctive model words (share >= mention_fuzzy_high) in one sentence
+      ambiguous    brand + some model words (0 < share < high) -> caller asks the LLM
+      brand_only   brand present but no model words -> shown separately, not a product mention
+      none         neither
+    """
     text = answer or ""
     blob = text + "\n" + "\n".join(links)
-    # 1) exact: ASIN / Amazon link with the ASIN / brand name
     m = re.search(re.escape(snap.asin), blob, re.I)
     if m:
         return MentionResult("exact", _snippet(blob, m.start(), m.end()), 1.0)
-    for b in brand_terms:
-        if len(b) < 3:
-            continue
-        m = re.search(rf"\b{re.escape(b)}\b", text, re.I)
-        if m:
-            return MentionResult("exact", _snippet(text, m.start(), m.end()), 1.0)
-    # 2) fuzzy: share of the product's distinctive name tokens present in one sentence/line
-    toks = distinctive_tokens(snap, brand_terms, category_words, reference_titles)
-    if len(toks) < 2:
+    brands = [b for b in brand_terms if len(b) >= 3]
+    if not brands:
         return MentionResult("none", None, 0.0)
-    best, best_seg = 0.0, None
-    for seg in re.split(r"(?<=[.!?])\s+|\n+", text):
+    toks = distinctive_tokens(snap, brand_terms, category_words, reference_titles)
+    s = get_settings()
+    best, best_seg, brand_seen = 0.0, None, None
+    for seg in re.split(r"(?<=[.!?])\s+|\n+", blob):
+        if not any(re.search(rf"\b{re.escape(b)}\b", seg, re.I) for b in brands):
+            continue
+        brand_seen = brand_seen or seg.strip()
+        if not toks:
+            continue
         present = set(_tokens(seg))
         score = sum(1 for t in toks if t in present) / len(toks)
         if score > best:
             best, best_seg = score, seg.strip()
-    s = get_settings()
+    if brand_seen is None:
+        return MentionResult("none", None, 0.0)
     if best >= s.mention_fuzzy_high:
-        return MentionResult("fuzzy", best_seg[:300] if best_seg else None, round(best, 2))
-    if best >= s.mention_fuzzy_low:
-        return MentionResult("ambiguous", best_seg[:300] if best_seg else None, round(best, 2))
-    return MentionResult("none", None, round(best, 2))
+        return MentionResult("brand_model", (best_seg or "")[:300], round(best, 2))
+    if best > 0:
+        return MentionResult("ambiguous", (best_seg or "")[:300], round(best, 2))
+    return MentionResult("brand_only", brand_seen[:300], 0.0)

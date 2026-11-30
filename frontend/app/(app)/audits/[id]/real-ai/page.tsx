@@ -58,9 +58,9 @@ export default function RealAIPage() {
         )}
         {ai && ai.error && <p className="mt-2 text-xs text-warning">Some AI Mode calls failed: {ai.error}</p>}
       </div>
-      {d.personas.length === 0 && <p className="text-sm text-ink-2">No queries for this audit yet.</p>}
+      {d.checks.length === 0 && <p className="text-sm text-ink-2">No real AI answers were received for this audit.</p>}
       <div className="space-y-4">
-        {d.personas.map((p) => (
+        {d.personas.filter((p) => d.checks.some((c) => c.persona_id === p.persona_id)).map((p) => (
           <QueryCard key={p.persona_id} query={p.query} personaId={p.persona_id}
                      chatgpt={d.checks.find((c) => c.persona_id === p.persona_id && c.engine === "chatgpt")}
                      aiMode={d.checks.find((c) => c.persona_id === p.persona_id && c.engine === "ai_mode")}
@@ -96,7 +96,11 @@ function QueryCard({ query, personaId, chatgpt, aiMode, chatgptError }: {
           <>
             {c.mentioned ? (
               <p className="mb-3 flex items-center gap-2 rounded-lg bg-success-bg px-3 py-2 text-sm text-success">
-                <CheckCircle2 className="size-4" /> You&apos;re mentioned ({c.match_method} match)
+                <CheckCircle2 className="size-4" /> Your product is mentioned ({c.match_method === "exact" ? "ASIN/link" : c.match_method === "brand_model" ? "brand + model name" : "confirmed"})
+              </p>
+            ) : c.brand_mentioned ? (
+              <p className="mb-3 flex items-center gap-2 rounded-lg bg-warning-bg px-3 py-2 text-sm text-warning">
+                <Info className="size-4" /> Your brand appears, but not this product
               </p>
             ) : (
               <p className="mb-3 flex items-center gap-2 rounded-lg bg-accent px-3 py-2 text-sm text-accent-foreground">
@@ -104,7 +108,7 @@ function QueryCard({ query, personaId, chatgpt, aiMode, chatgptError }: {
               </p>
             )}
             <div className="max-h-96 overflow-y-auto whitespace-pre-wrap text-sm leading-relaxed text-ink-2">
-              <Highlighted text={clean(c.answer)} needle={c.mentioned ? c.matched_text?.split(/[.!?]/)[0]?.trim().slice(0, 80) : null} />
+              <Highlighted text={clean(c.answer)} needle={c.mentioned || c.brand_mentioned ? c.matched_text?.split(/[.!?]/)[0]?.trim().slice(0, 80) : null} />
             </div>
             {c.references.length > 0 && (
               <ul className="mt-3 space-y-1 border-t border-border pt-3 text-xs">

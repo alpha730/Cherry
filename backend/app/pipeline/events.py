@@ -37,6 +37,7 @@ class AuditChannel:
         q: asyncio.Queue = asyncio.Queue()
         self.subscribers.add(q)
         try:
+            yield "retry: 3000\n\n"  # browser reconnect delay; it resends Last-Event-ID
             for ev in self.history[last_id:]:
                 yield ev.sse()
             if self.done:

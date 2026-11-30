@@ -813,7 +813,14 @@
         },
         "numbers": {
           "items": {
-            "type": "number"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              }
+            ]
           },
           "title": "Numbers",
           "type": "array"
@@ -834,6 +841,11 @@
           "title": "Fixable By",
           "type": "string"
         },
+        "seller_behind": {
+          "default": false,
+          "title": "Seller Behind",
+          "type": "boolean"
+        },
         "trail": {
           "items": {
             "type": "string"
@@ -850,6 +862,7 @@
         "numbers",
         "agents",
         "fixable_by",
+        "seller_behind",
         "trail"
       ],
       "title": "EvidenceRow",
@@ -1719,10 +1732,15 @@
           "title": "Mentioned",
           "type": "boolean"
         },
+        "brand_mentioned": {
+          "default": false,
+          "title": "Brand Mentioned",
+          "type": "boolean"
+        },
         "match_method": {
           "enum": [
             "exact",
-            "fuzzy",
+            "brand_model",
             "llm",
             "none"
           ],
@@ -1782,6 +1800,7 @@
         "engine",
         "query",
         "mentioned",
+        "brand_mentioned",
         "match_method",
         "matched_text",
         "fuzzy_score",
@@ -1945,6 +1964,11 @@
           "title": "Real Ai Answers",
           "type": "integer"
         },
+        "real_ai_brand_only": {
+          "default": 0,
+          "title": "Real Ai Brand Only",
+          "type": "integer"
+        },
         "weights": {
           "additionalProperties": {
             "type": "number"
@@ -1966,6 +1990,7 @@
         "picked_n",
         "real_ai_mentions",
         "real_ai_answers",
+        "real_ai_brand_only",
         "weights"
       ],
       "title": "ScoreRates",
@@ -2583,6 +2608,18 @@
           "title": "Dropped Reasons",
           "type": "array"
         },
+        "summary": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Summary"
+        },
         "error": {
           "anyOf": [
             {
@@ -2602,6 +2639,7 @@
         "evidence_table",
         "reasons",
         "dropped_reasons",
+        "summary",
         "error"
       ]
     }

@@ -2,7 +2,8 @@
 
     .venv/Scripts/python.exe scripts/check_phase2.py --link <url> [--link <url> ...] [--frontend http://localhost:3000]
 
-Temporary users (prefix "e2e-test-") are created with the service-role admin API and deleted afterwards.
+Runs as the permanent evaluation user (EVAL_EMAIL), created once and never deleted; its password is
+reset to a fresh random value on each run (service-role admin API) so no credential is stored anywhere.
 """
 import argparse
 import asyncio
@@ -23,6 +24,8 @@ from app.core.supabase import get_service_client  # noqa: E402
 from app.pipeline.scoring import faithful  # noqa: E402
 
 R: list[tuple[str, str, bool, str]] = []
+EVAL_EMAIL = "cherry-eval@example.com"
+REASONS: dict[str, list[str]] = {}
 
 
 def rec(product, name, ok, ev):
@@ -58,26 +61,38 @@ async def one(h, db, token, link, frontend):
     ev = await sse_until_done(h, f"/audits/{au['id']}/stream", token)
     wall = time.perf_counter() - t0
     names = [n for n, _ in ev]
-    res = (await h.get(f"/audits/{au['id']}/results", headers=H)).json()
-    rai = (await h.get(f"/audits/{au['id']}/real-ai", headers=H)).json()
+    rr = await h.get(f"/audits/{au['id']}/results", headers=H)
+    if rr.status_code != 200:
+        print(f"   /results HTTP {rr.status_code}: {rr.text[:300]}")
+    res = rr.json()
+    rq = await h.get(f"/audits/{au['id']}/real-ai", headers=H)
+    if rq.status_code != 200:
+        print(f"   /real-ai HTTP {rq.status_code}: {rq.text[:300]}")
+        rq = await h.get(f"/audits/{au['id']}/real-ai", headers=H)
+    rai = rq.json()
     s = res.get("score") or {}
 
     # 1) real-AI answers stored + displayed
     db_rows = (await db.table("real_ai_checks").select("engine,mentioned,match_method").eq("audit_id", au["id"]).execute()).data
     eng = {e["engine"]: e for e in rai["engines"]}
     ai_n = sum(1 for c in rai["checks"] if c["engine"] == "ai_mode")
+    want = min(get_settings().real_ai_queries, len(rai["personas"]))
     rec(tag, "Real-AI answers stored and returned (AI Mode; ChatGPT while unavailable)",
-        ai_n == len(rai["personas"]) == 8 and len(db_rows) == len(rai["checks"]),
-        f"AI Mode answers {ai_n}/8, ChatGPT {eng.get('chatgpt', {}).get('answered')} "
+        ai_n == want and len(db_rows) == len(rai["checks"]),
+        f"AI Mode answers {ai_n}/{want} (REAL_AI_QUERIES={get_settings().real_ai_queries}), ChatGPT {eng.get('chatgpt', {}).get('answered')} "
         f"(available={eng.get('chatgpt', {}).get('available')}, error={eng.get('chatgpt', {}).get('error')}); "
         f"real_ai_checks rows={len(db_rows)}; methods={sorted({c['match_method'] for c in rai['checks']})}")
+
+    # agent failure reasons (persisted in agent_runs)
+    fails = (await db.table("agent_runs").select("persona_id,error").eq("audit_id", au["id"]).eq("status", "failed").execute()).data
+    print(f"   agent failures (from agent_runs): {[(f['persona_id'], f['error']) for f in fails] or 'none'}")
 
     # 2) mention samples for manual review
     print("   mention samples (manual check):")
     brand = (rai.get("seller_brand") or "").lower()
     for c in rai["checks"][:5]:
         ans = c["answer"].lower()
-        print(f"     - {c['persona_id']} [{c['engine']}] mentioned={c['mentioned']} method={c['match_method']} "
+        print(f"     - {c['persona_id']} [{c['engine']}] mentioned={c['mentioned']} brand_only={c.get('brand_mentioned') and not c['mentioned']} method={c['match_method']} "
               f"fuzzy={c.get('fuzzy_score')} | brand '{brand}' in answer: {brand in ans if brand else 'n/a'} | "
               f"asin in answer: {res['snapshot']['asin'].lower() in ans} | matched: {(c.get('matched_text') or '')[:90]!r}")
 
@@ -87,8 +102,12 @@ async def one(h, db, token, link, frontend):
     allowed |= {float(len(r["agents"])) for r in v.get("evidence_table", [])} | {float(s.get("n_agents", 0))}
     bad = [(x["reason"], faithful(x["reason"], allowed)) for x in v.get("reasons", [])]
     bad = [b for b in bad if b[1]]
-    rec(tag, "Every number in every shown reason exists in the evidence table",
-        bool(v.get("reasons")) and not bad,
+    REASONS[tag] = [x["reason"] for x in v.get("reasons", [])] or [v.get("summary") or "(no reasons)"]
+    behind = [r["key"] for r in v.get("evidence_table", []) if r.get("seller_behind")]
+    cited = {e["source"] for x in v.get("reasons", []) for e in x["evidence"]}
+    rec(tag, "Every number in every shown reason exists in the evidence; reasons cite only seller_behind rows",
+        (bool(v.get("reasons")) or bool(v.get("summary"))) and not bad and cited <= set(behind),
+        f"seller_behind rows={behind}; cited={sorted(cited)}; "
         f"{len(v.get('reasons', []))} reasons shown, {len(v.get('dropped_reasons', []))} dropped by filter, "
         f"{len(v.get('evidence_table', []))} evidence rows; violations={bad}; verdict error={v.get('error')}; "
         f"reasons={[x['reason'] for x in v.get('reasons', [])]}")
@@ -104,7 +123,7 @@ async def one(h, db, token, link, frontend):
     D = sum(r["discovered"] for r in done) / n
     S_ = sum(seller in r["top3"] for r in done) / n
     P = sum(r["pick_asin"] == seller for r in done) / n
-    Rr = sum(c["mentioned"] for c in rai["checks"]) / len(rai["checks"]) if rai["checks"] else 0
+    Rr = sum(c["mentioned"] for c in rai["checks"]) / len(rai["checks"]) if rai["checks"] else 0  # brand-only excluded
     w = get_settings()
     hand = round(100 * (w.weight_discovery * D + w.weight_shortlist * S_ + w.weight_pick * P + w.weight_real_ai * Rr), 1)
     rec(tag, "Score and rates match a hand calculation from stored data",
@@ -139,8 +158,13 @@ async def main() -> int:
     a = ap.parse_args()
     s = get_settings()
     db = await get_service_client()
-    email, pw = f"e2e-test-{uuid.uuid4().hex[:8]}@example.com", secrets.token_urlsafe(18)
-    u = await db.auth.admin.create_user({"email": email, "password": pw, "email_confirm": True})
+    email, pw = EVAL_EMAIL, secrets.token_urlsafe(18)
+    users = await db.auth.admin.list_users()
+    existing = next((x for x in users if x.email == email), None)
+    if existing:
+        await db.auth.admin.update_user_by_id(existing.id, {"password": pw})
+    else:
+        await db.auth.admin.create_user({"email": email, "password": pw, "email_confirm": True})
     try:
         c = await acreate_client(s.supabase_url, s.supabase_anon_key)
         token = (await c.auth.sign_in_with_password({"email": email, "password": pw})).session.access_token
@@ -148,8 +172,12 @@ async def main() -> int:
             for link in a.link:
                 await one(h, db, token, link, a.frontend)
     finally:
-        await db.auth.admin.delete_user(u.user.id)
-        print(f"\ndeleted temporary user {email}")
+        print(f"\nevaluation user kept: {email}")
+    print("\nLOSS REASONS (plain text)")
+    for prod, rs in REASONS.items():
+        print(f"  {prod}:")
+        for i, x in enumerate(rs, 1):
+            print(f"    {i}. {x}")
     print("\nSUMMARY")
     for prod, n, ok, _ in R:
         print(f"  {'PASS' if ok else 'FAIL'}  [{prod}] {n}")

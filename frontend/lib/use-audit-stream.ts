@@ -4,10 +4,19 @@ import { useEffect, useReducer, useRef } from "react";
 import { accessToken, backendUrl } from "@/lib/api";
 import type { AgentResult, AgentStep, AuditDetail, ListingChecks, Persona, ProductSnapshot } from "@/lib/types";
 
+export interface PickInfo {
+  asin: string;
+  title: string;
+  price?: number | null;
+  image?: string | null;
+  reason?: string | null;
+}
+
 export interface AgentView {
   persona: Persona;
   steps: AgentStep[];
   result: AgentResult | null;
+  pick: PickInfo | null;
   error: string | null;
 }
 
@@ -40,10 +49,13 @@ function reduce(s: AuditState, a: Action): AuditState {
     case "snapshot": {
       const det = d as unknown as AuditDetail;
       const agents: Record<string, AgentView> = {};
-      for (const p of det.personas ?? []) agents[p.persona_id] = { persona: p, steps: [], result: null, error: null };
+      for (const p of det.personas ?? []) agents[p.persona_id] = { persona: p, steps: [], result: null, pick: null, error: null };
       for (const r of det.runs ?? []) {
         if (!agents[r.persona_id]) continue;
-        agents[r.persona_id] = { ...agents[r.persona_id], steps: r.steps ?? [], result: r.result ?? null,
+        const steps = r.steps ?? [];
+        const decide = [...steps].reverse().find((x) => x.step_type === "decide");
+        agents[r.persona_id] = { ...agents[r.persona_id], steps, result: r.result ?? null,
+                                 pick: ((decide?.data as { pick?: PickInfo } | undefined)?.pick) ?? null,
                                  error: r.status === "failed" ? (r.error ?? "failed") : null };
       }
       return { ...s, status: det.audit.status, snapshot: det.snapshot ?? null, checks: det.checks ?? null, agents,
@@ -58,19 +70,21 @@ function reduce(s: AuditState, a: Action): AuditState {
     case "persona_created": {
       const p = d as unknown as Persona;
       if (s.agents[p.persona_id]) return s;
-      return { ...s, agents: { ...s.agents, [p.persona_id]: { persona: p, steps: [], result: null, error: null } },
+      return { ...s, agents: { ...s.agents, [p.persona_id]: { persona: p, steps: [], result: null, pick: null, error: null } },
                order: [...s.order, p.persona_id] };
     }
     case "agent_step": {
       const st = d as unknown as AgentStep;
       const ag = s.agents[st.persona_id];
       if (!ag) return s;
-      return { ...s, agents: { ...s.agents, [st.persona_id]: { ...ag, steps: [...ag.steps, st] } } };
+      const pick = st.step_type === "decide" ? ((st.data as { pick?: PickInfo } | undefined)?.pick ?? ag.pick) : ag.pick;
+      return { ...s, agents: { ...s.agents, [st.persona_id]: { ...ag, steps: [...ag.steps, st], pick } } };
     }
     case "agent_done": {
       const r = d as unknown as AgentResult;
       const ag = s.agents[r.persona_id];
-      return ag ? { ...s, agents: { ...s.agents, [r.persona_id]: { ...ag, result: r } } } : s;
+      const pick = (d.pick as PickInfo | null | undefined) ?? ag?.pick ?? null;
+      return ag ? { ...s, agents: { ...s.agents, [r.persona_id]: { ...ag, result: r, pick } } } : s;
     }
     case "agent_failed": {
       const id = String(d.persona_id);

@@ -245,6 +245,7 @@ class AuditRun:
             return persona.persona_id, None, steps
         await db.table("agent_runs").update({"status": "done", "result": result.model_dump(mode="json"), "steps": steps,
                                              "finished_at": datetime.now(UTC).isoformat()}).eq("id", row["id"]).execute()
+        pick = next((st["data"].get("pick") for st in reversed(steps) if st["step_type"] == "decide"), None)
         self.ch.publish("agent_done", {**result.model_dump(mode="json"), "llm_seconds": round(agent.llm_seconds, 1),
-                                       "llm_calls": agent.llm_calls})
+                                       "llm_calls": agent.llm_calls, "pick": pick})
         return persona.persona_id, result, steps

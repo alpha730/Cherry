@@ -3,6 +3,7 @@ persona queries. ChatGPT is probed once per audit (no retries); only if it answe
 queries sent. R is computed over the answers actually received."""
 import asyncio
 import json
+import re
 from collections.abc import Awaitable, Callable
 
 from app.llm.router import LLMAllFailed, LLMRouter, data_block
@@ -72,22 +73,29 @@ class RealAIRunner:
     async def _classify(self, check: RealAICheck, links: list[str]) -> RealAICheck:
         res = detect(check.answer, links, self.snap, brand_terms=self.brand_terms, category_words=self.category_words,
                      reference_titles=self.reference_titles)
-        if res.method in ("exact", "fuzzy", "none"):
-            return check.model_copy(update={"mentioned": res.method != "none", "match_method": res.method,
+        if res.method in ("exact", "brand_model"):
+            return check.model_copy(update={"mentioned": True, "brand_mentioned": True, "match_method": res.method,
                                             "matched_text": res.matched_text, "fuzzy_score": res.score})
-        # ambiguous band -> one LLM confirmation; the quote must really be in the answer
+        if res.method == "brand_only":
+            return check.model_copy(update={"mentioned": False, "brand_mentioned": True, "match_method": "none",
+                                            "matched_text": res.matched_text, "fuzzy_score": res.score})
+        if res.method == "none":
+            return check.model_copy(update={"mentioned": False, "match_method": "none", "fuzzy_score": res.score})
+        # ambiguous: brand + some model words -> one LLM confirmation; its quote must be in the answer
         user = "\n".join([data_block("seller_product", f"{self.snap.title} (ASIN {self.snap.asin})"),
                           data_block("ai_answer", check.answer[:6000])])
+        ok, quote = False, None
         try:
             out, _ = await self.router.run_structured("mention_check", MENTION_SYSTEM, user, MentionOutput,
                                                       max_output_tokens=800, temperature=0.0,
                                                       audit_id=self.audit_id, user_id=self.user_id)
-            ok = out.mentioned and out.quote and out.quote.strip()[:40].lower() in check.answer.lower()
+            quote = out.quote
+            norm = lambda x: re.sub(r"[^a-z0-9]+", " ", x.lower()).strip()  # noqa: E731
+            ok = bool(out.mentioned and out.quote and norm(out.quote)[:40] in norm(check.answer))
         except LLMAllFailed:
             ok = False
-        return check.model_copy(update={"mentioned": bool(ok), "match_method": "llm" if ok else "none",
-                                        "matched_text": out.quote if ok else res.matched_text,
-                                        "fuzzy_score": res.score})
+        return check.model_copy(update={"mentioned": ok, "brand_mentioned": True, "match_method": "llm" if ok else "none",
+                                        "matched_text": quote if ok else res.matched_text, "fuzzy_score": res.score})
 
     async def ai_mode(self, p: Persona) -> RealAICheck | str:
         try:
@@ -115,7 +123,21 @@ class RealAIRunner:
                         match_method="none", answer=text, api_call_id=r.api_call_id)
         return await self._classify(c, [])
 
+    @staticmethod
+    def select(personas: list[Persona], n: int) -> list[Persona]:
+        """n queries: held-out first half, train the rest (default 4 -> 2 train + 2 held-out)."""
+        if n >= len(personas):
+            return list(personas)
+        held = [p for p in personas if p.split == "held_out"][: n // 2]
+        train = [p for p in personas if p.split == "train"][: n - len(held)]
+        return sorted(train + held, key=lambda p: p.persona_id)
+
     async def run(self, personas: list[Persona]) -> tuple[list[RealAICheck], list[EngineStatus]]:
+        from app.core.config import get_settings
+        personas = self.select(personas, get_settings().real_ai_queries)
+        await self.step(f"Asking real AI {len(personas)} of the buyer queries "
+                        f"({sum(p.split == 'held_out' for p in personas)} held-out)",
+                        {"persona_ids": [p.persona_id for p in personas]})
         ai_task = asyncio.gather(*(self.ai_mode(p) for p in personas))
         # ChatGPT: one probe without retries; fan out only if it answers
         probe = await self.chatgpt(personas[0], retries=0)

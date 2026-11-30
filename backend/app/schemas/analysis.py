@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 Engine = Literal["chatgpt", "ai_mode"]
 FixableBy = Literal["listing", "business", "ads"]
-MatchMethod = Literal["exact", "fuzzy", "llm", "none"]
+MatchMethod = Literal["exact", "brand_model", "llm", "none"]
 
 
 class AIReference(BaseModel):
@@ -20,7 +20,8 @@ class RealAICheck(BaseModel):
     persona_id: str
     engine: Engine
     query: str
-    mentioned: bool
+    mentioned: bool  # the seller's PRODUCT is named (counts in R)
+    brand_mentioned: bool = False  # the brand appears but not this product (shown, NOT counted in R)
     match_method: MatchMethod
     matched_text: str | None = None
     fuzzy_score: float | None = None
@@ -43,9 +44,10 @@ class EvidenceRow(BaseModel):
     signal: str
     seller_value: str
     competitor_value: str
-    numbers: list[float]
+    numbers: list[int | float]
     agents: list[str] = Field(default_factory=list)
     fixable_by: FixableBy
+    seller_behind: bool = False  # past the minimum gap in config; only these rows may be cited
     trail: list[str] = Field(default_factory=list)
 
 
@@ -72,6 +74,7 @@ class Verdict(BaseModel):
     evidence_table: list[EvidenceRow] = Field(default_factory=list)
     reasons: list[Reason] = Field(default_factory=list)
     dropped_reasons: list[DroppedReason] = Field(default_factory=list)
+    summary: str | None = None  # e.g. the "no clear listing weakness" message
     error: str | None = None  # set when the verdict LLM failed (shown honestly)
 
 
@@ -88,6 +91,7 @@ class ScoreRates(BaseModel):
     picked_n: int
     real_ai_mentions: int
     real_ai_answers: int  # answers actually received (denominator of R)
+    real_ai_brand_only: int = 0  # brand appeared but not the product (not counted in R)
     weights: dict[str, float] = Field(default_factory=dict)
 
 

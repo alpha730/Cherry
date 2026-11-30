@@ -84,12 +84,18 @@ async def stream_audit(audit_id: str, user: CurrentUser = Depends(current_user_s
     ch = events.CHANNELS.get(audit_id)
     raw_last = last_event_id or last_event_id_q
     last = int(raw_last) if raw_last and raw_last.isdigit() else 0
-    headers = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    # no proxy/CDN buffering or transformation of the event stream
+    headers = {"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no", "Connection": "keep-alive"}
 
     if ch is not None:
         return StreamingResponse(ch.stream(last), media_type="text/event-stream", headers=headers)
 
+    # channel gone (finished, or server restarted): replay everything from the DB, credits from api_calls
+    calls = (await db.table("api_calls").select("credits").eq("audit_id", audit_id).execute()).data
+    detail.audit.credits_used = sum(c["credits"] or 0 for c in calls)
+
     async def replay():
+        yield "retry: 3000\n\n"
         yield events.Event(1, "snapshot", detail.model_dump(mode="json")).sse()
         if detail.audit.status == "running":
             # the process that ran it is gone: report honestly instead of waiting forever
@@ -97,6 +103,7 @@ async def stream_audit(audit_id: str, user: CurrentUser = Depends(current_user_s
         else:
             name = "audit_done" if detail.audit.status == "done" else "audit_failed"
             yield events.Event(2, name, {"credits_used": detail.audit.credits_used, "error": detail.audit.error}).sse()
+            return
 
     return StreamingResponse(replay(), media_type="text/event-stream", headers=headers)
 

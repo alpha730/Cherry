@@ -32,11 +32,14 @@ def test_score_matches_hand_calculation():
     results = {"p1": _res("p1", S, True, [S, "A"]), "p2": _res("p2", "A", True, ["A", S]),
                "p3": _res("p3", "B", False, ["B"]), "p4": _res("p4", "A", True, ["A", "B"])}
     checks = [RealAICheck(persona_id="p1", engine="ai_mode", query="q", mentioned=True, match_method="exact", answer="a"),
+              RealAICheck(persona_id="p3", engine="ai_mode", query="q", mentioned=False, brand_mentioned=True,
+                          match_method="none", answer="c"),
               RealAICheck(persona_id="p2", engine="ai_mode", query="q", mentioned=False, match_method="none", answer="b")]
     s = compute_score(S, results, checks)
-    # D=3/4, S=2/4, P=1/4, R=1/2 -> 100*(0.15*.75 + 0.25*.5 + 0.40*.25 + 0.20*.5) = 43.75
-    assert (s.discovered_n, s.shortlisted_n, s.picked_n, s.real_ai_mentions, s.real_ai_answers) == (3, 2, 1, 1, 2)
-    assert s.cherry_score == 43.8 or s.cherry_score == 43.7  # round-half-even safe
+    # brand-only answer counts in the denominator, not the numerator: R = 1/3
+    # D=3/4, S=2/4, P=1/4, R=1/3 -> 100*(0.15*.75 + 0.25*.5 + 0.40*.25 + 0.20/3) = 40.4
+    assert (s.discovered_n, s.shortlisted_n, s.picked_n, s.real_ai_mentions, s.real_ai_answers, s.real_ai_brand_only) == (3, 2, 1, 1, 3, 1)
+    assert s.cherry_score == 40.4
 
 
 def test_per_query_outcomes():
@@ -46,13 +49,23 @@ def test_per_query_outcomes():
     assert [o.outcome for o in per_query("S", p, r, {})] == ["won", "lost", "not_found", "failed"]
 
 
-def test_mention_detection_exact_fuzzy_none():
-    sn = snap()
+def test_mention_detection_product_level():
+    sn = snap()  # Longway Super Pro Juicer Mixer Grinder
     cw = ["mixer", "grinder"]
-    assert detect("Try the Longway Super Pro, ₹1,599.", [], sn, brand_terms=["longway"], category_words=cw).method == "exact"
-    assert detect("See amazon.in/dp/B0GWCRPGDB", [], sn, brand_terms=[], category_words=cw).method == "exact"
-    assert detect("The Super Pro Juicer is great value.", [], sn, brand_terms=["longway"], category_words=cw).method == "fuzzy"
-    assert detect("Bajaj Rex and Prestige Iris are popular.", [], sn, brand_terms=["longway"], category_words=cw).method == "none"
+    kw = dict(brand_terms=["longway"], category_words=cw)
+    assert detect("See amazon.in/dp/B0GWCRPGDB", [], sn, **kw).method == "exact"
+    assert detect("Try the Longway Super Pro Juicer, ₹1,599.", [], sn, **kw).method == "brand_model"
+    assert detect("Longway also makes grinders.", [], sn, **kw).method == "brand_only"
+    assert detect("The Super Pro Juicer is great value.", [], sn, **kw).method == "none"  # no brand -> not the product
+    assert detect("Bajaj Rex and Prestige Iris are popular.", [], sn, **kw).method == "none"
+
+
+def test_other_model_of_same_brand_is_brand_only():
+    sn = snap(asin="B07WMS7TWB", brand="Pigeon", title="Pigeon Amaze Plus Electric Kettle 1.5 L, 1300 Watt",
+              main_title="Pigeon Amaze Plus Electric Kettle")
+    res = detect("Budget pick: Pigeon Kessel Multipurpose Kettle.", [], sn, brand_terms=["pigeon"],
+                 category_words=["electric", "kettle"])
+    assert res.method == "brand_only"
 
 
 def test_generic_attribute_words_do_not_count_as_a_mention():
@@ -64,3 +77,23 @@ def test_generic_attribute_words_do_not_count_as_a_mention():
     ans = "Popular options: induction base aluminium pressure cookers from Prestige and Hawkins, 5 L."
     res = detect(ans, [], sn, brand_terms=["pigeon"], category_words=["pressure", "cooker"], reference_titles=titles)
     assert res.method == "none"
+
+
+def test_seller_behind_thresholds_and_no_weakness_verdict():
+    import asyncio
+    from app.pipeline.scoring import NO_WEAKNESS, build_verdict, mark_seller_behind
+    from app.schemas.analysis import EvidenceRow
+    rows = [
+        EvidenceRow(key="price", signal="p", seller_value="", competitor_value="", numbers=[1050, 1000, 50, 5.0, 5.0, 9, 1], fixable_by="business"),
+        EvidenceRow(key="rating", signal="r", seller_value="", competitor_value="", numbers=[4.0, 4.1, 0.1, 5, 2], fixable_by="business"),
+        EvidenceRow(key="reviews", signal="v", seller_value="", competitor_value="", numbers=[600, 1000, 400, 5, 3], fixable_by="business"),
+    ]
+    mark_seller_behind(rows, seller=snap(), results={}, products={}, comp=[])
+    assert [r.seller_behind for r in rows] == [False, False, False]  # 5% / 0.1 / 60% are all inside the gaps
+    v = asyncio.run(build_verdict(None, rows, {}, audit_id="a", user_id="u"))  # no LLM call needed
+    assert v.reasons == [] and v.summary == NO_WEAKNESS
+    rows[0].numbers[3] = 5.1
+    rows[1].numbers[1] = 4.2
+    rows[2].numbers[0] = 499
+    mark_seller_behind(rows, seller=snap(), results={}, products={}, comp=[])
+    assert [r.seller_behind for r in rows] == [True, True, True]

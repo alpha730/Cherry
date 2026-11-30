@@ -100,7 +100,8 @@ export type PersonaId3 = string;
 export type Engine = "chatgpt" | "ai_mode";
 export type Query1 = string;
 export type Mentioned = boolean;
-export type MatchMethod = "exact" | "fuzzy" | "llm" | "none";
+export type BrandMentioned = boolean;
+export type MatchMethod = "exact" | "brand_model" | "llm" | "none";
 export type MatchedText = string | null;
 export type FuzzyScore = number | null;
 export type Answer = string;
@@ -116,6 +117,7 @@ export type CompetitorValue = string;
 export type Numbers = number[];
 export type Agents = string[];
 export type FixableBy = "listing" | "business" | "ads";
+export type SellerBehind = boolean;
 export type Trail = string[];
 export type EvidenceTable = EvidenceRow[];
 export type Reason1 = string;
@@ -130,6 +132,7 @@ export type Reasons = Reason[];
 export type Reason2 = string;
 export type Why = string;
 export type DroppedReasons = DroppedReason[];
+export type Summary = string | null;
 export type Error = string | null;
 export type Discovery = number;
 export type Shortlist = number;
@@ -143,6 +146,7 @@ export type ShortlistedN = number;
 export type PickedN = number;
 export type RealAiMentions = number;
 export type RealAiAnswers = number;
+export type RealAiBrandOnly = number;
 export type Title4 = string;
 export type Bullets1 = string[];
 export type SearchTerms = string[];
@@ -453,6 +457,7 @@ export interface RealAICheck {
   engine: Engine;
   query: Query1;
   mentioned: Mentioned;
+  brand_mentioned: BrandMentioned;
   match_method: MatchMethod;
   matched_text: MatchedText;
   fuzzy_score: FuzzyScore;
@@ -477,6 +482,7 @@ export interface Verdict {
   evidence_table: EvidenceTable;
   reasons: Reasons;
   dropped_reasons: DroppedReasons;
+  summary: Summary;
   error: Error;
 }
 /**
@@ -494,6 +500,7 @@ export interface EvidenceRow {
   numbers: Numbers;
   agents: Agents;
   fixable_by: FixableBy;
+  seller_behind: SellerBehind;
   trail: Trail;
 }
 /**
@@ -541,6 +548,7 @@ export interface ScoreRates {
   picked_n: PickedN;
   real_ai_mentions: RealAiMentions;
   real_ai_answers: RealAiAnswers;
+  real_ai_brand_only: RealAiBrandOnly;
   weights: Weights;
 }
 export interface Weights {

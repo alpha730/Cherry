@@ -14,13 +14,14 @@ import asyncio
 import json
 import logging
 import re
+from collections import Counter
 from datetime import UTC, datetime
 
 from app.core.config import get_settings, route_for_buyer_agent
 from app.core.supabase import get_service_client
 from app.llm.router import LLMAllFailed, LLMRouter, data_block, get_router
 from app.pipeline import events
-from app.pipeline.scoring import NON_SPEC_KEYS
+from app.pipeline.scoring import is_spec_key
 from app.schemas.agent import AgentResult, DecideOutput, Persona
 from app.schemas.analysis import (
     AdviceCard,
@@ -30,12 +31,14 @@ from app.schemas.analysis import (
     FixChange,
     FixerOutput,
     FixResult,
+    Headline,
     ListingFix,
     QueryOutcome,
     Reason,
     RemovedClaim,
     RerunDecision,
     ScoreRates,
+    SearchMatch,
     SplitRates,
     VerifierOutput,
 )
@@ -73,8 +76,11 @@ Return:
 - search_terms: short phrases taken from the buyer queries the product lost.
 - questions_for_seller: what you need the seller to confirm.
 Hard rules: use only facts from the product data and the USP; no competitor brand names; no "best", "No. 1",
-"#1", rankings or awards; no health, medical or safety claims -- do not use the words safe, safely, safety,
-shock-proof, risk-free or protect unless that exact phrase is already in the product data (e.g. a "Safety Lock" feature). The winners' titles/bullets are for structure
+"#1", rankings or awards; no health, medical or safety claims -- do not use the words risk, risks, hazard, safe,
+safety, protect, protection, guarantee or guaranteed unless that exact phrase is already in the product data (e.g. a
+"Safety Lock" feature).
+- missed_search_key_terms: buyer searches that did not find this product. Cover those key terms in the title or
+  search_terms ONLY where they are true for this product (supported by the product data or USP). The winners' titles/bullets are for structure
 reference only: never copy their text or claims."""
 
 VERIFIER_SYSTEM = """Split the rewritten title and each bullet into atomic factual claims (a spec, a number, a
@@ -91,8 +97,8 @@ RERUN_SYSTEM = (
 )
 
 
-SAFETY = re.compile(r"\b(safe|safely|safety|shock[\s-]?proof|risk[\s-]?free|without\s+(?:any\s+)?risk|"
-                    r"protect(?:s|ion|ed)?)\b(\s+\w+)?", re.I)
+# banned words (decision list); allowed only as an exact feature name already in the seller's data ("Safety Lock")
+SAFETY = re.compile(r"\b(risks?|hazard|safe|safety|protect|protection|guarantee|guaranteed)\b(?=(\s+\w+)?)", re.I)
 
 
 def advice_cards(rows: list[EvidenceRow]) -> list[AdviceCard]:
@@ -122,7 +128,7 @@ def banned_hits(text: str, competitor_brands: list[str], allowed_text: str = "")
     when the exact phrase (word + next word, e.g. "safety lock") is already in the seller's own product data."""
     hits = [m.group(0) for m in SUPERLATIVES.finditer(text)] + [m.group(0) for m in HEALTH.finditer(text)]
     for m in SAFETY.finditer(text):
-        phrase = m.group(0).strip()
+        phrase = (m.group(1) + (m.group(2) or "")).strip()
         if not (allowed_text and contains(allowed_text, phrase)):
             hits.append(m.group(1))
     for b in competitor_brands:
@@ -191,6 +197,94 @@ def source_text(snap: ProductSnapshot, usp: str | None, source: str) -> str:
 def all_sources(snap: ProductSnapshot, usp: str | None) -> str:
     return " ".join([snap.title, " ".join(snap.bullets), snap.description or "",
                      " ".join(f"{k} {v}" for k, v in snap.product_information.items()), usp or ""])
+
+
+QSTOP = {"the", "and", "for", "with", "of", "a", "an", "to", "in", "on", "by", "my", "me", "i", "is", "are", "be",
+         "want", "need", "looking", "show", "chahiye", "dikhao", "ke", "liye", "ka", "ki", "ek", "accha", "achha",
+         "sa", "hai", "wala", "best", "good", "buy", "online", "under", "price", "rs", "below", "above", "please",
+         "can", "you", "some", "that", "which", "kitchen", "home"}
+
+
+FILLER = {"best", "for", "under", "i", "need", "want", "looking", "buy", "good", "cheap", "sasta", "top", "new",
+          "online", "price", "rs", "rupees", "below", "above", "around", "within", "budget", "find", "show", "get",
+          "me", "us", "batao", "dikhao", "do", "dijiye", "kya", "koi", "wala", "wali", "chahiye", "mujhe", "hamare",
+          "hundred", "thousand", "lakh", "k", "use", "using", "people", "person", "family", "something", "one",
+          "which", "what", "where", "how", "recommend", "suggest", "option", "options", "nice", "great", "quality"}
+NUMBER_WORDS = {"two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7", "eight": "8",
+                "nine": "9", "ten": "10", "do": "2", "teen": "3", "char": "4", "paanch": "5"}
+SPEC_COUNT_MAX = 20  # small numbers are spec counts (4 jars, 5 litre); larger ones are prices
+
+
+def key_terms(query: str, brand_terms: list[str]) -> list[str]:
+    """Key terms of a buyer search: content words without filler ("best", "for", "under", "I need"...), brand,
+    prices, or words the listing may never use (the ban list). Number words become digits; small counts stay."""
+    skip = QSTOP | FILLER | {t for b in brand_terms for t in _norm(b).split()}
+    toks = _norm(query).split()
+    out = []
+    for i, t in enumerate(toks):
+        nxt = toks[i + 1] if i + 1 < len(toks) else ""
+        if t in NUMBER_WORDS and not (t in ("do", "teen") and not nxt):  # "four jars" -> "4"
+            t = NUMBER_WORDS[t]
+        if t.isdigit():
+            if int(t) <= SPEC_COUNT_MAX and nxt and nxt not in ("hundred", "thousand", "k", "rs", "rupees"):
+                out.append(t)
+            continue
+        if t in skip or len(t) <= 1 or SAFETY.fullmatch(t):
+            continue
+        out.append(t)
+    return list(dict.fromkeys(out))
+
+
+def matched_terms(terms: list[str], text: str) -> list[str]:
+    have = {_stem(t) for t in _norm(text).split()}
+    return [t for t in terms if _stem(t) in have]
+
+
+def search_match(query: str, title: str, bullets: list[str], brand_terms: list[str]) -> tuple[float, list[str], list[str]]:
+    """Share of the query's content words (no stop/filler words, no brand, no prices) present in title + bullets."""
+    listing = {_stem(t) for t in _norm(" ".join([title, *bullets])).split()}
+    skip = QSTOP | {t for b in brand_terms for t in _norm(b).split()}
+    words = [t for t in dict.fromkeys(_norm(query).split()) if t not in skip and not t.isdigit() and len(t) > 1]
+    if not words:
+        return 1.0, [], []
+    missing = [w for w in words if _stem(w) not in listing]
+    return round(1 - len(missing) / len(words), 3), words, missing
+
+
+def majority(votes: list[RerunDecision], seller: str) -> tuple[bool, bool, str | None, list[str]]:
+    """(picked_seller, shortlisted_seller, majority pick, top3 of the first vote agreeing with it)."""
+    ok = [v for v in votes if v.error is None and v.pick_asin]
+    if not ok:
+        return False, False, None, []
+    need = len(ok) // 2 + 1
+    picks = Counter(v.pick_asin for v in ok)
+    pick, cnt = picks.most_common(1)[0]
+    if cnt < need:
+        pick = None
+    picked = sum(v.pick_asin == seller for v in ok) >= need
+    short = sum(seller in v.top3 for v in ok) >= need
+    top3 = next((v.top3 for v in ok if v.pick_asin == pick), ok[0].top3)
+    return picked, short, pick, top3
+
+
+def headline(fixed: list[RerunDecision], control: list[RerunDecision], held: set[str], votes: int) -> Headline:
+    ok_f = [d for d in fixed if d.error is None]
+    ok_c = [d for d in control if d.error is None]
+    hf = sum(d.picked_seller for d in ok_f if d.persona_id in held)
+    hc = sum(d.picked_seller for d in ok_c if d.persona_id in held)
+    af = sum(d.picked_seller for d in ok_f)
+    ac = sum(d.picked_seller for d in ok_c)
+    sf = sum(d.shortlisted_seller for d in ok_f)
+    sc = sum(d.shortlisted_seller for d in ok_c)
+    diff = (af - ac) * 2 + (sf - sc)  # picks weigh more than shortlists
+    return Headline(held_out_n=sum(d.persona_id in held for d in ok_f), held_out_fixed_picks=hf, held_out_control_picks=hc,
+                    all_n=len(ok_f), all_fixed_picks=af, all_control_picks=ac, all_fixed_shortlists=sf,
+                    all_control_shortlists=sc, votes_per_buyer=votes,
+                    verdict="fix_better" if diff > 0 else "fix_worse" if diff < 0 else "no_difference")
+
+
+def yes_no_question(claim: str) -> str:
+    return f"Is this true for your product: “{claim.strip(' .')}”? (yes / no — if yes, add it to your listing or USP and we can use it)"
 
 
 def split_rates(decisions: list[RerunDecision], ids: set[str]) -> SplitRates:
@@ -288,6 +382,11 @@ class FixRun:
         a = (await db.table("audits").select("*, tracked_products(usp)").eq("id", self.audit_id).execute()).data[0]
         seller = ProductSnapshot.model_validate(a["snapshot"])
         usp = (a.get("tracked_products") or {}).get("usp")
+        prev = (await db.table("fixes").select("data").eq("audit_id", self.audit_id).order("created_at", desc=True)
+                .limit(1).execute()).data
+        seller_facts = list((prev[0]["data"].get("seller_facts") if prev else None) or [])
+        if seller_facts:  # "yes" answers are seller-provided facts, same standing as the USP
+            usp = "\n".join([x for x in [usp] if x] + [f"Seller confirmed: {f}." for f in seller_facts])
         v = (await db.table("verdicts").select("data,score").eq("audit_id", self.audit_id).execute()).data[0]
         rows = [EvidenceRow.model_validate(r) for r in v["data"]["verdict"]["evidence_table"]]
         reasons = [Reason.model_validate(r) for r in v["data"]["verdict"]["reasons"]]
@@ -316,7 +415,11 @@ class FixRun:
         missing = []
         spec_row = next((r for r in rows if r.key == "spec_coverage"), None)
         if spec_row and spec_row.seller_behind:
-            missing = [x.split(":")[0].strip() for x in spec_row.competitor_value.split(";") if x.strip()]
+            missing = [m for m in (x.split(":")[0].strip() for x in spec_row.competitor_value.split(";") if x.strip())
+                       if is_spec_key(m)]  # audits saved before the spec-key filter may still list contact rows
+        from app.pipeline.personas import brand_terms_for
+        bt = brand_terms_for(seller)
+        missed = [q for q in per_query if q.outcome == "not_found"]
         lost_train = [q.query for q in per_query if q.outcome != "won" and
                       next((p.split for p in personas if p.persona_id == q.persona_id), "") == "train"]
         listing_reasons = [r.reason for r in reasons if r.fixable_by == "listing"]
@@ -328,6 +431,8 @@ class FixRun:
             data_block("listing_problems", json.dumps(listing_reasons, ensure_ascii=False)),
             data_block("missing_spec_names", json.dumps(missing, ensure_ascii=False)),
             data_block("buyer_queries_lost", json.dumps(lost_train, ensure_ascii=False)),
+            data_block("missed_search_key_terms", json.dumps([{"query": q.query, "key_terms": key_terms(q.query, bt)}
+                                                              for q in missed], ensure_ascii=False)),
             data_block("winners_reference_only", json.dumps([{"title": products[w].title, "bullets": products[w].bullets[:5]}
                                                              for w in winners[:4]], ensure_ascii=False)),
         ])
@@ -432,28 +537,36 @@ class FixRun:
             terms.append(t.strip().lower())
         terms = list(dict.fromkeys(x for x in terms if x))[:10]
 
+        yes_no = []
+        for rc in removed:  # every claim we removed for lack of a source becomes a yes/no question for the seller
+            if rc.why.startswith("no source") and rc.text.strip():
+                qid = "q" + str(abs(hash(_norm(rc.text))) % 10**8)
+                if not any(y["id"] == qid for y in yes_no):
+                    yes_no.append({"id": qid, "claim": rc.text.strip(" ."), "question": yes_no_question(rc.text)})
         fix = ListingFix(title=title, bullets=bullets, attributes=attrs, search_terms=terms, advice=advice_cards(rows),
                          removed_claims=removed, questions_for_seller=list(dict.fromkeys(questions)), claims=claims)
         changes = build_changes(seller.title, seller.bullets, fix)
-        await self._save(db, {"fix": fix.model_dump(mode="json"), "changes": [c.model_dump() for c in changes]})
+        await self._save(db, {"fix": fix.model_dump(mode="json"), "changes": [c.model_dump() for c in changes],
+                              "yes_no": yes_no, "seller_facts": seller_facts})
         self.ch.publish("fix_ready", {"message": f"Rewrite ready: {len(changes)} proposed changes, "
                                                  f"{len(removed)} claims removed, {len(fix.questions_for_seller)} questions",
                                       "changes": len(changes)})
 
         # ---------------------------------------------------------------- 4) re-run (fixed vs control)
-        self.step("rerun_step", f"Re-running {len(results)} buyers on your fixed listing (and the original, as control)")
-        spec_view = {k: v for k, v in seller.product_information.items() if k.lower().strip() not in NON_SPEC_KEYS}
+        self.step("rerun_step", f"Re-running {len(results)} buyers × {get_settings().rerun_votes} votes on your fixed listing "
+                                f"and, as control, your current listing")
+        spec_view = {k: v for k, v in seller.product_information.items() if is_spec_key(k)}
         fixed_snap = seller.model_copy(update={"title": fix.title, "bullets": fix.bullets or seller.bullets})
         fixed_rec = compact_from_snapshot(fixed_snap).model_copy(
             update={"specs": {**spec_view, **{a.name: a.value for a in fix.attributes}}})
         control_rec = compact_from_snapshot(seller).model_copy(update={"specs": spec_view})
         pindex = {p.persona_id: (i + 1, p) for i, p in enumerate(sorted(personas, key=lambda p: p.persona_id))}
 
-        async def decide(pid: str, mode: str) -> RerunDecision:
+        async def decide_once(pid: str, mode: str) -> RerunDecision:
             idx, p = pindex[pid]
             own = [compact_from_snapshot(products[x]).model_copy(
                 update={"specs": {k: v for k, v in products[x].product_information.items()
-                                  if k.lower().strip() not in NON_SPEC_KEYS}})
+                                  if is_spec_key(k)}})
                    for x in inspected.get(pid, []) if x in products and x != seller.asin][:3]
             cands = [*own, fixed_rec if mode == "fixed" else control_rec]
             cands.sort(key=lambda r: r.asin)  # same deterministic order in both modes
@@ -471,8 +584,23 @@ class FixRun:
             dec = RerunDecision(persona_id=pid, split=p.split, mode=mode, pick_asin=d.pick_asin if d.pick_asin in valid else None,
                                 top3=top3, picked_seller=d.pick_asin == seller.asin, shortlisted_seller=seller.asin in top3,
                                 reason=d.deciding_factor)
+            return dec
+
+        votes_n = get_settings().rerun_votes
+
+        async def decide(pid: str, mode: str) -> RerunDecision:
+            _idx, p = pindex[pid]
+            vs = await asyncio.gather(*(decide_once(pid, mode) for _ in range(votes_n)))
+            ok = [v for v in vs if v.error is None]
+            if not ok:
+                return RerunDecision(persona_id=pid, split=p.split, mode=mode, error=vs[0].error)
+            picked, short, pick, top3 = majority(ok, seller.asin)
+            dec = RerunDecision(persona_id=pid, split=p.split, mode=mode, pick_asin=pick, top3=top3, picked_seller=picked,
+                                shortlisted_seller=short, reason=next((v.reason for v in ok if v.pick_asin == pick), ok[0].reason),
+                                votes=[v.pick_asin for v in vs], shortlist_votes=sum(seller.asin in v.top3 for v in ok))
             if mode == "fixed":
-                self.ch.publish("rerun_step", {"message": f"{p.name}: {'picked your fixed listing' if dec.picked_seller else 'still picked a competitor'}",
+                yes = sum(v == seller.asin for v in dec.votes)
+                self.ch.publish("rerun_step", {"message": f"{p.name}: {yes} of {len(dec.votes)} votes picked your fixed listing",
                                                "persona_id": pid, "picked_seller": dec.picked_seller})
             return dec
 
@@ -494,7 +622,21 @@ class FixRun:
                     organic_position=results[d.persona_id].organic_position, top3=d.top3, pick_asin=d.pick_asin,
                     per_candidate_reasons={}, deciding_factor=d.reason or "", phase="after").model_dump(mode="json"),
                 "finished_at": datetime.now(UTC).isoformat()}, on_conflict="audit_id,persona_id,phase").execute()
+        split_of = {p.persona_id: p.split for p in personas}
+        after_text = " ".join([fix.title, *fix.search_terms])
+        sm = []
+        for q in missed:  # word match on the searches that did NOT find the product
+            terms = key_terms(q.query, bt)
+            mb, ma = matched_terms(terms, seller.title), matched_terms(terms, after_text)
+            sm.append(SearchMatch(persona_id=q.persona_id, split=split_of.get(q.persona_id, "train"), query=q.query,
+                                  key_terms=terms, matched_before=mb, matched_after=ma,
+                                  matches_before=bool(terms) and len(mb) == len(terms),
+                                  matches_after=bool(terms) and len(ma) == len(terms)))
         patch = {
+            "headline": headline(fixed, control, held, get_settings().rerun_votes).model_dump(),
+            "search_match": [m.model_dump() for m in sm], "missed_searches": len(sm),
+            "missed_matched_before": sum(m.matches_before for m in sm),
+            "missed_matched_after": sum(m.matches_after for m in sm),
             "status": "done", "after": after.model_dump(mode="json"), "control": ctrl.model_dump(mode="json"),
             "held_out_before": live_split(results, seller.asin, held).model_dump(),
             "held_out_after": split_rates(fixed, held).model_dump(),
@@ -502,6 +644,8 @@ class FixRun:
             "decisions": [d.model_dump() for d in decisions],
         }
         await self._save(db, patch)
-        self.ch.publish("rerun_done", {"message": f"Projected Cherry Score {after.cherry_score} (control {ctrl.cherry_score}, "
-                                                  f"live {before.cherry_score})", "after": after.cherry_score,
+        hl = Headline.model_validate(patch["headline"])
+        self.ch.publish("rerun_done", {"message": f"Fixed vs current listing, same test: {hl.all_fixed_picks} vs {hl.all_control_picks} "
+                                                  f"of {hl.all_n} buyers pick you (held-out {hl.held_out_fixed_picks} vs "
+                                                  f"{hl.held_out_control_picks} of {hl.held_out_n})", "after": after.cherry_score,
                                        "control": ctrl.cherry_score, "before": before.cherry_score})

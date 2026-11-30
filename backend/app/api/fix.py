@@ -7,7 +7,7 @@ from app.core.auth import CurrentUser, current_user, current_user_sse
 from app.core.supabase import get_service_client
 from app.pipeline import events
 from app.pipeline.fixer import FixRun, accepted_text
-from app.schemas.analysis import FixAccept, FixChange, FixResult
+from app.schemas.analysis import FixAccept, FixChange, FixResult, YesNoAnswers
 
 router = APIRouter(prefix="/audits", tags=["fix"])
 _TASKS: set[asyncio.Task] = set()
@@ -97,3 +97,26 @@ async def fix_stream(audit_id: str, user: CurrentUser = Depends(current_user_sse
         yield events.Event(1, name, {"message": msg}).sse()
 
     return StreamingResponse(replay(), media_type="text/event-stream", headers=headers)
+
+
+@router.post("/{audit_id}/fix/answers", response_model=FixResult)
+async def answer_questions(audit_id: str, body: YesNoAnswers, user: CurrentUser = Depends(current_user)) -> FixResult:
+    """Save yes/no answers. A "yes" becomes a seller-provided fact (same standing as the USP) that the next
+    generated fix may use; "no" keeps the claim out."""
+    db = await get_service_client()
+    await _owned_audit(db, audit_id, user.id)
+    row = await _latest(db, audit_id)
+    if not row:
+        raise HTTPException(404, "No fix generated for this audit yet")
+    fr = FixResult.model_validate(row["data"])
+    by = {q.id: q for q in fr.yes_no}
+    unknown = [k for k in body.answers if k not in by]
+    if unknown:
+        raise HTTPException(422, f"Unknown question ids: {unknown}")
+    for k, v in body.answers.items():
+        by[k].answer = v
+    fr.seller_facts = sorted({*fr.seller_facts, *[q.claim for q in fr.yes_no if q.answer == "yes"]}
+                             - {q.claim for q in fr.yes_no if q.answer == "no"})
+    fr.accepted_text = accepted_text(fr.original_title, fr.original_bullets, fr.changes, fr.accepted_changes)
+    await db.table("fixes").update({"data": fr.model_dump(mode="json")}).eq("id", row["id"]).execute()
+    return fr

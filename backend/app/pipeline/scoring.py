@@ -20,6 +20,19 @@ from app.schemas.analysis import (
 )
 from app.schemas.product import MarketContext, ProductSnapshot
 
+# keys containing these words are catalogue/contact data, never product specs
+NON_SPEC_PARTS = ("contact", "importer", "packer", "manufacturer", "asin", "rank", "review", "date first", "part number",
+                  "model number", "generic name", "country of origin")
+
+
+def is_spec_key(key: str) -> bool:
+    k = key.lower().strip()
+    return k not in NON_SPEC_KEYS and not any(p in k for p in NON_SPEC_PARTS)
+
+
+# What each evidence row's counts count. A reason may only use its cited rows' units (plus "buyers").
+ROW_UNITS = {'discovery': 'searches', 'price': 'products', 'rating': 'winners', 'reviews': 'winners', 'spec_coverage': 'winners', 'title': 'winners', 'images': 'winners', 'aplus': 'winners', 'amazons_choice': 'winners', 'prime': 'winners', 'ads': 'winners', 'market': 'products'}
+
 # product_information keys that are catalogue/admin data, not product specs
 NON_SPEC_KEYS = {
     "asin", "customer reviews", "best sellers rank", "manufacturer", "packer", "importer", "packer contact information",
@@ -101,18 +114,20 @@ def build_evidence(*, seller: ProductSnapshot, category_words: list[str], person
                 trail=[f"product:{seller.asin}", *[f"product:{a}" for a in distinct_comp]]))
 
     # 5) spec coverage: attributes in >= 2 picked competitors but absent from the seller
-    if len(distinct_comp) >= 2:
+    if distinct_comp:
         have = Counter()
         for a in distinct_comp:
             for k in products[a].product_information:
-                if k.lower().strip() not in NON_SPEC_KEYS:
+                if is_spec_key(k):
                     have[k] += 1
         seller_keys = {k.lower() for k in seller.product_information}
-        min_w = get_settings().gap_spec_min_winners
-        missing = sorted([k for k, c in have.items() if c >= min_w and k.lower() not in seller_keys], key=lambda k: -have[k])
+        min_share = get_settings().gap_spec_min_share
+        kw = len(distinct_comp)
+        missing = sorted([k for k, c in have.items() if c / kw >= min_share and k.lower() not in seller_keys],
+                         key=lambda k: -have[k])
         if missing:
             rows.append(EvidenceRow(
-                key="spec_coverage", signal=f"Specs listed by ≥{min_w} winning products but missing from yours",
+                key="spec_coverage", signal="Specs listed by at least half of the winning products but missing from yours",
                 seller_value=f"missing {len(missing)}: {', '.join(missing[:8])}",
                 competitor_value="; ".join(f"{k}: {have[k]} of {len(distinct_comp)}" for k in missing[:8]),
                 numbers=[len(missing), len(distinct_comp), *[have[k] for k in missing[:8]]],
@@ -181,6 +196,8 @@ def build_evidence(*, seller: ProductSnapshot, category_words: list[str], person
             numbers=[seller.price, market.min, market.max, market.median, market.kept_count, _pct(seller.price, market.median),
                      abs(_pct(seller.price, market.median))],
             agents=[], fixable_by="business", trail=["market"]))
+    for r in rows:
+        r.unit = ROW_UNITS.get(r.key)
     mark_seller_behind(rows, seller=seller, results=results, products=products, comp=distinct_comp)
     return rows
 
@@ -199,7 +216,7 @@ def mark_seller_behind(rows: list[EvidenceRow], *, seller: ProductSnapshot, resu
         elif r.key == "reviews":
             r.seller_behind = r.numbers[0] < s.gap_reviews_share * r.numbers[1]
         elif r.key == "spec_coverage":
-            r.seller_behind = r.numbers[0] > 0  # rows only list specs stated by >= gap_spec_min_winners winners
+            r.seller_behind = r.numbers[0] > 0  # rows only list specs stated by >= gap_spec_min_share of winners
         elif r.key == "discovery":
             r.seller_behind = (r.numbers[0] / r.numbers[1]) < maj if r.numbers[1] else False
         elif r.key == "title" and k:
@@ -260,12 +277,36 @@ def faithful(reason_text: str, allowed: set[float]) -> list[float]:
     return [x for x in numbers_in(reason_text) if round(abs(x), 1) not in allowed]
 
 
+UNIT_RX = re.compile(r"\b\d[\d,]*(?:\.\d+)?\s+(?:of\s+\d[\d,]*\s+)?(?:(winning|picked|competitor|competing|other|top)\s+)?"
+                     r"(products?|searches|search|buyers?|agents?|shoppers?|winners?|competitors?|picks?)\b", re.I)
+
+
+def units_in(text: str) -> set[str]:
+    """Unit words attached to counts ("3 of 5 winning products" -> winners, "2 of 8 searches" -> searches)."""
+    out = set()
+    for qual, noun in UNIT_RX.findall(text):
+        n = noun.lower()
+        if qual or n.startswith(("winner", "competitor", "pick")):
+            out.add("winners")
+        elif n.startswith("search"):
+            out.add("searches")
+        elif n.startswith(("buyer", "agent", "shopper")):
+            out.add("buyers")
+        else:
+            out.add("products")
+    return out
+
+
 def reason_problem(text: str, cited: list[EvidenceRow], n_agents: int) -> str | None:
     """Why a reason is not faithful (None = OK). Numbers must exist in the CITED rows (or be an agent count from
-    them / the number of agents); vague quantities are rejected outright."""
+    them / the number of agents); vague quantities are rejected; unit words must match the cited rows' units."""
     vague = sorted({m.group(0).lower() for m in VAGUE_RX.finditer(text)})
     if vague:
         return f"vague comparison {vague} instead of a computed count"
+    allowed_units = {r.unit for r in cited if r.unit} | {"buyers"}
+    wrong = sorted(units_in(text) - allowed_units) if any(r.unit for r in cited) else []
+    if wrong:
+        return f"unit {wrong} does not match the cited row unit {sorted(allowed_units - {'buyers'})}"
     allowed = {round(abs(float(x)), 1) for r in cited for x in r.numbers} | {float(n_agents)}
     allowed |= {float(len(r.agents)) for r in cited}
     bad = faithful(text, allowed)
@@ -312,8 +353,8 @@ async def build_verdict(router: LLMRouter, rows: list[EvidenceRow], results: dic
         return Verdict(evidence_table=rows, error=f"verdict model unavailable: {e}")
     kept, dropped = judge(out.reasons)
     if dropped and len(kept) < 3:  # one re-ask for the rejected reasons, with the exact problems
-        fix_user = user + "\n\nThese reasons were rejected; rewrite them so every phrase maps to a cited row and every " \
-            "amount is a count from the evidence (N of M):\n" + json.dumps([d.model_dump() for d in dropped], ensure_ascii=False)
+        fix_user = user + "\n\nThese reasons were rejected; rewrite them so every phrase maps to a cited row, every " \
+            "amount is a count from the evidence (N of M) and every count uses the row's `unit` word:\n" + json.dumps([d.model_dump() for d in dropped], ensure_ascii=False)
         try:
             out2, _ = await router.run_structured("verdict", VERDICT_SYSTEM, fix_user, VerdictOutput, max_output_tokens=4000,
                                                   temperature=0.2, audit_id=audit_id, user_id=user_id)

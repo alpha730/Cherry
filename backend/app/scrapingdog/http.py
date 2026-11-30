@@ -10,7 +10,7 @@ import httpx
 
 from app.core.config import get_settings
 
-Api = Literal["amazon_product", "amazon_search", "google_shopping", "google_ai_mode", "chatgpt", "scrape"]
+Api = Literal["amazon_product", "amazon_search", "google_shopping", "google_ai_mode", "chatgpt", "scrape", "account"]
 
 ENDPOINTS: dict[str, str] = {
     "amazon_product": "/amazon/product",
@@ -19,6 +19,7 @@ ENDPOINTS: dict[str, str] = {
     "google_ai_mode": "/google/ai_mode",
     "chatgpt": "/chatgpt",
     "scrape": "/scrape",
+    "account": "/account",  # plan usage; costs no credits
 }
 
 # Default locale params per API (context section 5). Caller params override these.
@@ -29,6 +30,7 @@ DEFAULT_PARAMS: dict[str, dict[str, str]] = {
     "google_ai_mode": {"country": "in"},
     "chatgpt": {},
     "scrape": {"dynamic": "false"},
+    "account": {},
 }
 
 

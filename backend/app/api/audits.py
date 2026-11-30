@@ -31,6 +31,8 @@ async def create_audit(body: AuditCreate, user: CurrentUser = Depends(current_us
           .eq("user_id", user.id).execute()).data
     if not tp:
         raise HTTPException(404, "Tracked product not found")
+    from app.pipeline.usage import enforce_audit_limit
+    await enforce_audit_limit(db, user.id, user.email)
     running = (await db.table("audits").select("id").eq("tracked_product_id", body.tracked_product_id)
                .eq("status", "running").execute()).data
     if running and running[0]["id"] in events.CHANNELS and not events.CHANNELS[running[0]["id"]].done:

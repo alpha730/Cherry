@@ -49,3 +49,13 @@ async def test_no_secret_in_params_cache_key_or_response(caplog):
 def test_cache_key_ignores_api_key_param():
     assert cache_key_for("amazon_product", {"asin": "A", "api_key": FAKE_SD_KEY}) == \
         cache_key_for("amazon_product", {"asin": "A"})
+
+
+def test_access_log_masks_sse_token():
+    import logging
+    from app.core.logging import QuerySecretFilter
+    rec = logging.LogRecord("uvicorn.access", logging.INFO, __file__, 1, '%s - "%s %s HTTP/%s" %d',
+                            ("127.0.0.1:1", "GET", "/audits/x/stream?access_token=eyJabc.def.ghi&after=3", "1.1", 200), None)
+    QuerySecretFilter().filter(rec)
+    out = rec.getMessage()
+    assert "eyJabc" not in out and "access_token=***" in out and "after=3" in out

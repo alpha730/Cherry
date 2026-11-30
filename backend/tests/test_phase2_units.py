@@ -104,7 +104,8 @@ def test_vague_quantities_and_uncited_numbers_are_rejected():
     from app.pipeline.scoring import reason_problem
     from app.schemas.analysis import EvidenceRow
     disc = EvidenceRow(key="discovery", signal="Found", seller_value="2 of 8 searches", competitor_value="",
-                       numbers=[2, 8, 1, 4], agents=["p2", "p3", "p5", "p6", "p7", "p8"], fixable_by="listing")
+                       numbers=[2, 8, 1, 4], agents=["p2", "p3", "p5", "p6", "p7", "p8"], fixable_by="listing",
+                       unit="searches")
     bad = "Your product was only found in 2 of 8 searches while winning products appeared across all searches."
     assert "vague" in reason_problem(bad, [disc], 8)
     assert reason_problem("Your product was found in 2 of 8 buyer searches, at organic positions 1 and 4.", [disc], 8) is None
@@ -112,3 +113,31 @@ def test_vague_quantities_and_uncited_numbers_are_rejected():
     assert "not in the cited" in reason_problem("Your product costs 2199 and was found in 2 of 8 searches.", [disc], 8)
     for w in ("most", "many", "always", "significantly", "never"):
         assert reason_problem(f"Your product is {w} behind in 2 of 8 searches.", [disc], 8)
+
+
+
+def test_unit_words_must_match_cited_row():
+    from app.pipeline.scoring import reason_problem, units_in
+    from app.schemas.analysis import EvidenceRow
+    spec = EvidenceRow(key="spec_coverage", signal="Specs", seller_value="missing 1", competitor_value="3 of 5",
+                       numbers=[1, 5, 3], agents=["p1"], fixable_by="listing", unit="winners")
+    assert units_in("found in 3 of 5 winning products") == {"winners"}
+    assert units_in("in 2 of 8 searches by 6 buyers") == {"searches", "buyers"}
+    assert "unit" in reason_problem("Your product lacks 1 spec that appears in 3 of 5 searches.", [spec], 8)
+    assert reason_problem("Your product lacks 1 spec that 3 of 5 winning products list.", [spec], 8) is None
+    assert reason_problem("Your product lacks 1 spec, which affected 1 of 8 buyers.", [spec], 8) is None
+
+
+def test_spec_counts_only_when_half_the_winners_state_it():
+    from app.pipeline.scoring import build_evidence
+    from app.schemas.agent import AgentResult
+    seller = snap(asin="S000000001", product_information={"Wattage": "750 Watts"})
+    winners = {f"W{i:09d}": snap(asin=f"W{i:09d}", product_information={"Wattage": "1", "Voltage": "230V"} if i < 2
+                                  else {"Wattage": "1", "Capacity": "1L"} if i == 2 else {"Wattage": "1"}) for i in range(4)}
+    results = {f"p{i}": AgentResult(persona_id=f"p{i}", discovered=True, top3=[a], pick_asin=a, per_candidate_reasons={},
+                                    deciding_factor="x") for i, a in enumerate(winners)}
+    rows = build_evidence(seller=seller, category_words=["mixer"], personas=[], results=results, search_flags={},
+                          products={**winners, seller.asin: seller}, inspected={}, market=None)
+    spec = next(r for r in rows if r.key == "spec_coverage")
+    assert "Voltage" in spec.seller_value and "Capacity" not in spec.seller_value  # 2 of 4 = half; 1 of 4 is not
+    assert spec.unit == "winners"

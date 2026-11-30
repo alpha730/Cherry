@@ -48,6 +48,7 @@ class EvidenceRow(BaseModel):
     agents: list[str] = Field(default_factory=list)
     fixable_by: FixableBy
     seller_behind: bool = False  # past the minimum gap in config; only these rows may be cited
+    unit: Literal["searches", "buyers", "winners", "products"] | None = None  # what the row's counts count
     trail: list[str] = Field(default_factory=list)
 
 
@@ -173,6 +174,46 @@ class RerunDecision(BaseModel):
     shortlisted_seller: bool = False
     reason: str | None = None
     error: str | None = None
+    votes: list[str | None] = Field(default_factory=list)  # pick of each vote (majority -> picked_seller)
+    shortlist_votes: int = 0  # votes with the seller in the top 3
+
+
+class SearchMatch(BaseModel):
+    """A MISSED search (the product was not discovered): its key terms vs the title + search terms.
+    Word match only -- not a ranking guarantee."""
+    persona_id: str
+    split: Literal["train", "held_out"]
+    query: str
+    key_terms: list[str]
+    matched_before: list[str]  # key terms in the current title
+    matched_after: list[str]  # key terms in the fixed title + search terms
+    matches_before: bool  # all key terms covered
+    matches_after: bool
+
+
+class YesNoQuestion(BaseModel):
+    id: str
+    claim: str
+    question: str
+    answer: Literal["yes", "no"] | None = None
+
+
+class YesNoAnswers(BaseModel):
+    answers: dict[str, Literal["yes", "no"]]
+
+
+class Headline(BaseModel):
+    """Fixed vs control under the identical test (the headline). Held-out first."""
+    held_out_n: int
+    held_out_fixed_picks: int
+    held_out_control_picks: int
+    all_n: int
+    all_fixed_picks: int
+    all_control_picks: int
+    all_fixed_shortlists: int
+    all_control_shortlists: int
+    votes_per_buyer: int
+    verdict: Literal["fix_better", "no_difference", "fix_worse"]
 
 
 class SplitRates(BaseModel):
@@ -198,6 +239,13 @@ class FixResult(BaseModel):
     held_out_after: SplitRates | None = None  # projected, held-out personas only (headline)
     held_out_control: SplitRates | None = None
     decisions: list[RerunDecision] = Field(default_factory=list)
+    headline: Headline | None = None
+    search_match: list[SearchMatch] = Field(default_factory=list)  # missed searches only
+    missed_searches: int = 0
+    missed_matched_before: int = 0
+    missed_matched_after: int = 0
+    yes_no: list["YesNoQuestion"] = Field(default_factory=list)
+    seller_facts: list[str] = Field(default_factory=list)  # "yes" answers: seller-provided facts (same source as USP)
     accepted_changes: list[str] = Field(default_factory=list)
     accepted_text: str = ""
 

@@ -111,3 +111,60 @@ class TrailOut(BaseModel):
     field: str
     description: str
     calls: list[TrailCall] = Field(default_factory=list)
+
+
+class WatchSettings(BaseModel):
+    enabled: bool
+    cadence: Literal["daily", "weekly", "both"] = "daily"
+    alert_email: str | None = None
+    daily_credit_cap: int = Field(default=120, gt=0)
+
+
+class WatchOut(WatchSettings):
+    tracked_product_id: str
+    last_run_at: datetime | None = None
+    next_run_at: datetime | None = None
+    last_status: str | None = None
+
+
+class HistoryPoint(BaseModel):
+    audit_id: str
+    kind: str
+    created_at: datetime
+    cherry_score: float
+    discovery: float
+    shortlist: float
+    pick: float
+    real_ai: float
+    credits_used: int = 0
+
+
+class FixMarker(BaseModel):
+    audit_id: str
+    created_at: datetime
+    accepted: int
+    projected_score: float | None = None
+
+
+class HistoryOut(BaseModel):
+    tracked_product_id: str
+    points: list[HistoryPoint] = Field(default_factory=list)
+    fixes: list[FixMarker] = Field(default_factory=list)
+
+
+class UsageOut(BaseModel):
+    plan: str
+    audits_used: int
+    audits_limit: int | None
+    period_start: str
+    resets_on: str
+
+
+class ProductSummary(BaseModel):
+    tracked_product_id: str
+    latest_score: float | None = None
+    previous_score: float | None = None
+    last_checked: datetime | None = None
+    last_audit_id: str | None = None
+    last_audit_status: str | None = None
+    watch_enabled: bool = False

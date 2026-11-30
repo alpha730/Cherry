@@ -8,7 +8,7 @@ import { AuditTabs } from "@/components/audit-tabs";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, accessToken, api, backendUrl } from "@/lib/api";
-import type { FixChange, FixResult, ScoreRates, SplitRates } from "@/lib/types";
+import type { FixChange, FixResult, ScoreRates } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** Words in `after` that are not in `before` get highlighted (simple, readable diff). */
@@ -97,6 +97,12 @@ export default function FixPage() {
     } catch (e) { toast.error((e as Error).message); }
   }
 
+  async function answer(qid: string, value: "yes" | "no") {
+    try {
+      setFix(await api<FixResult>(`/audits/${id}/fix/answers`, { method: "POST", body: JSON.stringify({ answers: { [qid]: value } }) }));
+    } catch (e) { toast.error((e as Error).message); }
+  }
+
   async function copy() {
     if (!fix) return;
     await navigator.clipboard.writeText(fix.accepted_text);
@@ -129,11 +135,17 @@ export default function FixPage() {
 
       {fix && fix.fix && state === "ready" && (
         <div className="space-y-8">
-          <Rates fix={fix} />
+          <Headline fix={fix} />
+          <MissedSearches fix={fix} />
 
           <section>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-heading text-lg font-semibold">Proposed changes</h2>
+              <div>
+                <h2 className="font-heading text-lg font-semibold">Proposed changes</h2>
+                {fix.fix.bullets.length === 0 && (
+                  <p className="text-sm text-ink-2">No new bullet could be verified against your product data, so your current bullets stay as they are. Answer the questions below to unlock more.</p>
+                )}
+              </div>
               <Button variant="outline" className="h-9 px-3" onClick={copy}><ClipboardCopy className="size-4" /> Copy listing ({fix.accepted_changes.length} accepted)</Button>
             </div>
             <div className="space-y-3">
@@ -159,13 +171,34 @@ export default function FixPage() {
             </div>
           </section>
 
-          {(fix.fix.removed_claims.length > 0 || fix.fix.questions_for_seller.length > 0) && (
+          {(fix.yes_no.length > 0 || fix.fix.questions_for_seller.length > 0) && (
             <section className="rounded-xl border border-warning/30 bg-warning-bg p-4">
               <h2 className="flex items-center gap-2 font-heading text-lg font-semibold text-warning"><AlertTriangle className="size-4" /> Needs your confirmation</h2>
-              {fix.fix.removed_claims.length > 0 && (
+              {fix.yes_no.length > 0 && (
                 <>
-                  <p className="mt-2 text-sm font-medium">Removed because we couldn&apos;t find them in your product data or USP:</p>
-                  <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm">{fix.fix.removed_claims.map((r, i) => <li key={i}>“{r.text}” <span className="text-ink-2">({r.location}: {r.why})</span></li>)}</ul>
+                  <p className="mt-2 text-sm font-medium">We left these out because your product data and USP don&apos;t state them. Are they true?</p>
+                  <ul className="mt-2 space-y-2">
+                    {fix.yes_no.map((q) => (
+                      <li key={q.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 text-sm">
+                        <span>“{q.claim}”</span>
+                        <span className="flex gap-1">
+                          {(["yes", "no"] as const).map((v) => (
+                            <button key={v} onClick={() => answer(q.id, v)}
+                                    className={cn("rounded-full px-3 py-0.5 text-xs font-medium capitalize",
+                                      q.answer === v ? (v === "yes" ? "bg-success text-white" : "bg-ink-2 text-white") : "bg-muted text-ink-2 hover:text-foreground")}>
+                              {v}
+                            </button>
+                          ))}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  {fix.seller_facts.length > 0 && (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <span className="text-ink-2">{fix.seller_facts.length} fact{fix.seller_facts.length > 1 ? "s" : ""} confirmed by you will be used like your USP.</span>
+                      <Button className="h-8 px-3" onClick={generate}><Sparkles className="size-4" /> Regenerate with your answers</Button>
+                    </div>
+                  )}
                 </>
               )}
               {fix.fix.questions_for_seller.length > 0 && (
@@ -199,41 +232,80 @@ export default function FixPage() {
   );
 }
 
-function Rates({ fix }: { fix: FixResult }) {
+function Votes({ fix, mode, held }: { fix: FixResult; mode: "fixed" | "control"; held?: boolean }) {
+  const ds = fix.decisions.filter((d) => d.mode === mode && (held === undefined || (d.split === "held_out") === held));
+  return (
+    <span className="ml-1 inline-flex gap-1 align-middle">
+      {ds.map((d) => {
+        const tip = `${d.persona_id}: ${d.picked_seller ? "picks you" : "picks a competitor"} — votes: ${d.votes.map((v) => v ?? "error").join(", ")}; shortlisted you in ${d.shortlist_votes} of ${d.votes.length}`;
+        return <span key={d.persona_id} title={tip} className={cn("size-2.5 rounded-full", d.error ? "bg-warning" : d.picked_seller ? "bg-success" : "bg-input")} />;
+      })}
+    </span>
+  );
+}
+
+function Headline({ fix }: { fix: FixResult }) {
+  const h = fix.headline;
   const b = fix.before as ScoreRates;
   const a = fix.after as ScoreRates | null;
   const c = fix.control as ScoreRates | null;
-  const hb = fix.held_out_before as SplitRates | null;
-  const ha = fix.held_out_after as SplitRates | null;
-  const hc = fix.held_out_control as SplitRates | null;
-  if (!a) return null;
+  if (!h || !a || !c) return null;
+  const tone = h.verdict === "fix_better" ? "text-success" : h.verdict === "fix_worse" ? "text-primary" : "text-ink-2";
   return (
-    <section className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
+    <section className="space-y-4">
       <div className="rounded-xl border border-primary/30 bg-card p-5">
-        <p className="text-xs font-medium uppercase tracking-wide text-primary">Projected · held-out buyers (the headline)</p>
-        {hb && ha && ha.n > 0 ? (
-          <>
-            <p className="mt-2 font-heading text-3xl font-bold">{ha.picked_n} of {ha.n} pick you <span className="text-base font-normal text-ink-2">(now {hb.picked_n} of {hb.n})</span></p>
-            <p className="mt-1 text-sm text-ink-2">Shortlisted: {ha.shortlisted_n} of {ha.n} (now {hb.shortlisted_n} of {hb.n}).
-              {hc && <> Same test with your current listing: {hc.picked_n} of {hc.n} pick you.</>}</p>
-            <p className="mt-2 text-xs text-muted-foreground">Held-out buyers were not used to write the fix.</p>
-          </>
-        ) : <p className="mt-2 text-sm text-ink-2">No held-out buyer finished in this audit.</p>}
+        <p className="text-xs font-medium uppercase tracking-wide text-primary">Same buyers, same test · fixed listing vs your current listing</p>
+        {h.held_out_n > 0 && (
+          <p className="mt-2 font-heading text-2xl font-bold">
+            Held-out buyers: {h.held_out_fixed_picks} of {h.held_out_n} pick the fix <span className="text-base font-normal text-ink-2">vs {h.held_out_control_picks} of {h.held_out_n} with your current listing</span>
+          </p>
+        )}
+        <p className="mt-1 text-sm">
+          All buyers: <b>{h.all_fixed_picks} of {h.all_n}</b> pick the fix<Votes fix={fix} mode="fixed" /> vs <b>{h.all_control_picks} of {h.all_n}</b> now<Votes fix={fix} mode="control" />;
+          shortlisted {h.all_fixed_shortlists} vs {h.all_control_shortlists}.
+          <span className={cn("ml-2 font-medium", tone)}>
+            {h.verdict === "fix_better" ? "The rewrite helps." : h.verdict === "fix_worse" ? "The rewrite does worse than your current listing — don't publish it as is." : "No measurable difference from the rewrite."}
+          </span>
+        </p>
+        <p className="mt-2 text-xs text-muted-foreground">Each buyer decided {h.votes_per_buyer} times between its own top 3 (exactly as fetched) and the listing; ≥2 of {h.votes_per_buyer} votes count. Hover the dots for each buyer&apos;s votes. Held-out buyers were not used to write the fix.</p>
       </div>
-      <div className="rounded-xl border border-border bg-card p-5">
-        <p className="text-xs font-medium uppercase tracking-wide text-ink-2">All buyers</p>
-        <table className="mt-2 w-full text-sm">
-          <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Rate</th><th>Live now</th><th>Projected</th><th>Control*</th></tr></thead>
-          <tbody>
-            <tr><td className="py-1">Cherry Score</td><td>{Math.round(b.cherry_score)}</td><td className="font-semibold text-primary">{Math.round(a.cherry_score)}</td><td>{c ? Math.round(c.cherry_score) : "—"}</td></tr>
-            <tr><td className="py-1">Shortlisted</td><td>{pct(b.shortlist)}</td><td className="font-semibold">{pct(a.shortlist)}</td><td>{c ? pct(c.shortlist) : "—"}</td></tr>
-            <tr><td className="py-1">Picked</td><td>{pct(b.pick)}</td><td className="font-semibold">{pct(a.pick)}</td><td>{c ? pct(c.pick) : "—"}</td></tr>
-            <tr className="text-ink-2"><td className="py-1">Discovered</td><td>{pct(b.discovery)}</td><td colSpan={2}>unchanged — updates after you publish</td></tr>
-            <tr className="text-ink-2"><td className="py-1">Real-AI mentions</td><td>{pct(b.real_ai)}</td><td colSpan={2}>unchanged — updates after you publish</td></tr>
-          </tbody>
-        </table>
-        <p className="mt-2 text-xs text-muted-foreground">Projected = real decisions by the same buyers between their own top 3 (exactly as fetched) and your fixed listing. *Control = the same test with your current listing, so the difference comes from the rewrite.</p>
+      <div className="rounded-xl border border-border bg-card p-4 text-sm">
+        <p className="text-xs font-medium uppercase tracking-wide text-ink-2">Live → projected (mostly from being seen)</p>
+        <p className="mt-1 text-ink-2">
+          Cherry Score {Math.round(b.cherry_score)} → {Math.round(a.cherry_score)} with the fix ({Math.round(c.cherry_score)} for your current listing in the same test).
+          Most of this jump comes from buyers seeing your product at all; the rewrite&apos;s own effect is the comparison above.
+          Discovery ({pct(b.discovery)}) and Real-AI mentions ({pct(b.real_ai)}) are unchanged — they update after you publish.
+        </p>
       </div>
+    </section>
+  );
+}
+
+function MissedSearches({ fix }: { fix: FixResult }) {
+  if (!fix.missed_searches) return null;
+  return (
+    <section className="rounded-xl border border-border bg-card p-4">
+      <h2 className="font-heading text-lg font-semibold">Searches that missed you</h2>
+      <p className="text-sm text-ink-2">
+        Now matches <b>{fix.missed_matched_after} of {fix.missed_searches}</b> missed searches (before: {fix.missed_matched_before}).
+        <span className="ml-1 text-xs text-muted-foreground">Word match in the title and search terms — not a ranking guarantee.</span>
+      </p>
+      <ul className="mt-3 space-y-2 text-sm">
+        {fix.search_match.map((m) => (
+          <li key={m.persona_id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className={cn("rounded-full px-2 py-0.5 text-xs", m.matches_after ? "bg-success-bg text-success" : "bg-muted text-ink-2")}>
+              {m.matches_after ? "matches" : "partial"}
+            </span>
+            <span className="text-ink-2">“{m.query}”</span>
+            <span className="flex flex-wrap gap-1">
+              {m.key_terms.map((t) => (
+                <span key={t} className={cn("rounded px-1.5 py-0.5 text-xs",
+                  m.matched_after.includes(t) ? "bg-success-bg text-success" : "bg-accent text-accent-foreground line-through")}>{t}</span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

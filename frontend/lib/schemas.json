@@ -74,6 +74,24 @@
     },
     "FixAccept": {
       "$ref": "#/$defs/FixAccept"
+    },
+    "YesNoAnswers": {
+      "$ref": "#/$defs/YesNoAnswers"
+    },
+    "HistoryOut": {
+      "$ref": "#/$defs/HistoryOut"
+    },
+    "ProductSummary": {
+      "$ref": "#/$defs/ProductSummary"
+    },
+    "UsageOut": {
+      "$ref": "#/$defs/UsageOut"
+    },
+    "WatchOut": {
+      "$ref": "#/$defs/WatchOut"
+    },
+    "WatchSettings": {
+      "$ref": "#/$defs/WatchSettings"
     }
   },
   "additionalProperties": false,
@@ -926,6 +944,24 @@
           "title": "Seller Behind",
           "type": "boolean"
         },
+        "unit": {
+          "anyOf": [
+            {
+              "enum": [
+                "searches",
+                "buyers",
+                "winners",
+                "products"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unit"
+        },
         "trail": {
           "items": {
             "type": "string"
@@ -943,6 +979,7 @@
         "agents",
         "fixable_by",
         "seller_behind",
+        "unit",
         "trail"
       ],
       "title": "EvidenceRow",
@@ -1021,6 +1058,43 @@
         "after"
       ],
       "title": "FixChange",
+      "type": "object"
+    },
+    "FixMarker": {
+      "properties": {
+        "audit_id": {
+          "title": "Audit Id",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "accepted": {
+          "title": "Accepted",
+          "type": "integer"
+        },
+        "projected_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Projected Score"
+        }
+      },
+      "required": [
+        "audit_id",
+        "created_at",
+        "accepted",
+        "projected_score"
+      ],
+      "title": "FixMarker",
       "type": "object"
     },
     "FixResult": {
@@ -1152,6 +1226,53 @@
           "title": "Decisions",
           "type": "array"
         },
+        "headline": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Headline"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "search_match": {
+          "items": {
+            "$ref": "#/$defs/SearchMatch"
+          },
+          "title": "Search Match",
+          "type": "array"
+        },
+        "missed_searches": {
+          "default": 0,
+          "title": "Missed Searches",
+          "type": "integer"
+        },
+        "missed_matched_before": {
+          "default": 0,
+          "title": "Missed Matched Before",
+          "type": "integer"
+        },
+        "missed_matched_after": {
+          "default": 0,
+          "title": "Missed Matched After",
+          "type": "integer"
+        },
+        "yes_no": {
+          "items": {
+            "$ref": "#/$defs/YesNoQuestion"
+          },
+          "title": "Yes No",
+          "type": "array"
+        },
+        "seller_facts": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Seller Facts",
+          "type": "array"
+        },
         "accepted_changes": {
           "items": {
             "type": "string"
@@ -1180,10 +1301,81 @@
         "held_out_after",
         "held_out_control",
         "decisions",
+        "headline",
+        "search_match",
+        "missed_searches",
+        "missed_matched_before",
+        "missed_matched_after",
+        "yes_no",
+        "seller_facts",
         "accepted_changes",
         "accepted_text"
       ],
       "title": "FixResult",
+      "type": "object"
+    },
+    "Headline": {
+      "description": "Fixed vs control under the identical test (the headline). Held-out first.",
+      "properties": {
+        "held_out_n": {
+          "title": "Held Out N",
+          "type": "integer"
+        },
+        "held_out_fixed_picks": {
+          "title": "Held Out Fixed Picks",
+          "type": "integer"
+        },
+        "held_out_control_picks": {
+          "title": "Held Out Control Picks",
+          "type": "integer"
+        },
+        "all_n": {
+          "title": "All N",
+          "type": "integer"
+        },
+        "all_fixed_picks": {
+          "title": "All Fixed Picks",
+          "type": "integer"
+        },
+        "all_control_picks": {
+          "title": "All Control Picks",
+          "type": "integer"
+        },
+        "all_fixed_shortlists": {
+          "title": "All Fixed Shortlists",
+          "type": "integer"
+        },
+        "all_control_shortlists": {
+          "title": "All Control Shortlists",
+          "type": "integer"
+        },
+        "votes_per_buyer": {
+          "title": "Votes Per Buyer",
+          "type": "integer"
+        },
+        "verdict": {
+          "enum": [
+            "fix_better",
+            "no_difference",
+            "fix_worse"
+          ],
+          "title": "Verdict",
+          "type": "string"
+        }
+      },
+      "required": [
+        "held_out_n",
+        "held_out_fixed_picks",
+        "held_out_control_picks",
+        "all_n",
+        "all_fixed_picks",
+        "all_control_picks",
+        "all_fixed_shortlists",
+        "all_control_shortlists",
+        "votes_per_buyer",
+        "verdict"
+      ],
+      "title": "Headline",
       "type": "object"
     },
     "HealthScrapingdog": {
@@ -1217,6 +1409,90 @@
         "latency_ms"
       ],
       "title": "HealthScrapingdog",
+      "type": "object"
+    },
+    "HistoryOut": {
+      "properties": {
+        "tracked_product_id": {
+          "title": "Tracked Product Id",
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/HistoryPoint"
+          },
+          "title": "Points",
+          "type": "array"
+        },
+        "fixes": {
+          "items": {
+            "$ref": "#/$defs/FixMarker"
+          },
+          "title": "Fixes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "tracked_product_id",
+        "points",
+        "fixes"
+      ],
+      "title": "HistoryOut",
+      "type": "object"
+    },
+    "HistoryPoint": {
+      "properties": {
+        "audit_id": {
+          "title": "Audit Id",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "cherry_score": {
+          "title": "Cherry Score",
+          "type": "number"
+        },
+        "discovery": {
+          "title": "Discovery",
+          "type": "number"
+        },
+        "shortlist": {
+          "title": "Shortlist",
+          "type": "number"
+        },
+        "pick": {
+          "title": "Pick",
+          "type": "number"
+        },
+        "real_ai": {
+          "title": "Real Ai",
+          "type": "number"
+        },
+        "credits_used": {
+          "default": 0,
+          "title": "Credits Used",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "audit_id",
+        "kind",
+        "created_at",
+        "cherry_score",
+        "discovery",
+        "shortlist",
+        "pick",
+        "real_ai",
+        "credits_used"
+      ],
+      "title": "HistoryPoint",
       "type": "object"
     },
     "ListingChecks": {
@@ -1949,6 +2225,91 @@
       "title": "ProductSnapshot",
       "type": "object"
     },
+    "ProductSummary": {
+      "properties": {
+        "tracked_product_id": {
+          "title": "Tracked Product Id",
+          "type": "string"
+        },
+        "latest_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Latest Score"
+        },
+        "previous_score": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Previous Score"
+        },
+        "last_checked": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Checked"
+        },
+        "last_audit_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Audit Id"
+        },
+        "last_audit_status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Audit Status"
+        },
+        "watch_enabled": {
+          "default": false,
+          "title": "Watch Enabled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "tracked_product_id",
+        "latest_score",
+        "previous_score",
+        "last_checked",
+        "last_audit_id",
+        "last_audit_status",
+        "watch_enabled"
+      ],
+      "title": "ProductSummary",
+      "type": "object"
+    },
     "QueryOutcome": {
       "properties": {
         "persona_id": {
@@ -2336,6 +2697,25 @@
           ],
           "default": null,
           "title": "Error"
+        },
+        "votes": {
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Votes",
+          "type": "array"
+        },
+        "shortlist_votes": {
+          "default": 0,
+          "title": "Shortlist Votes",
+          "type": "integer"
         }
       },
       "required": [
@@ -2347,7 +2727,9 @@
         "picked_seller",
         "shortlisted_seller",
         "reason",
-        "error"
+        "error",
+        "votes",
+        "shortlist_votes"
       ],
       "title": "RerunDecision",
       "type": "object"
@@ -2433,6 +2815,68 @@
         "weights"
       ],
       "title": "ScoreRates",
+      "type": "object"
+    },
+    "SearchMatch": {
+      "description": "A MISSED search (the product was not discovered): its key terms vs the title + search terms.\nWord match only -- not a ranking guarantee.",
+      "properties": {
+        "persona_id": {
+          "title": "Persona Id",
+          "type": "string"
+        },
+        "split": {
+          "enum": [
+            "train",
+            "held_out"
+          ],
+          "title": "Split",
+          "type": "string"
+        },
+        "query": {
+          "title": "Query",
+          "type": "string"
+        },
+        "key_terms": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Key Terms",
+          "type": "array"
+        },
+        "matched_before": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Matched Before",
+          "type": "array"
+        },
+        "matched_after": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Matched After",
+          "type": "array"
+        },
+        "matches_before": {
+          "title": "Matches Before",
+          "type": "boolean"
+        },
+        "matches_after": {
+          "title": "Matches After",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "persona_id",
+        "split",
+        "query",
+        "key_terms",
+        "matched_before",
+        "matched_after",
+        "matches_before",
+        "matches_after"
+      ],
+      "title": "SearchMatch",
       "type": "object"
     },
     "SearchResult": {
@@ -3057,6 +3501,46 @@
       "title": "TrailOut",
       "type": "object"
     },
+    "UsageOut": {
+      "properties": {
+        "plan": {
+          "title": "Plan",
+          "type": "string"
+        },
+        "audits_used": {
+          "title": "Audits Used",
+          "type": "integer"
+        },
+        "audits_limit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Audits Limit"
+        },
+        "period_start": {
+          "title": "Period Start",
+          "type": "string"
+        },
+        "resets_on": {
+          "title": "Resets On",
+          "type": "string"
+        }
+      },
+      "required": [
+        "plan",
+        "audits_used",
+        "audits_limit",
+        "period_start",
+        "resets_on"
+      ],
+      "title": "UsageOut",
+      "type": "object"
+    },
     "Verdict": {
       "properties": {
         "evidence_table": {
@@ -3114,6 +3598,200 @@
         "summary",
         "error"
       ]
+    },
+    "WatchOut": {
+      "properties": {
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "cadence": {
+          "default": "daily",
+          "enum": [
+            "daily",
+            "weekly",
+            "both"
+          ],
+          "title": "Cadence",
+          "type": "string"
+        },
+        "alert_email": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alert Email"
+        },
+        "daily_credit_cap": {
+          "default": 120,
+          "exclusiveMinimum": 0,
+          "title": "Daily Credit Cap",
+          "type": "integer"
+        },
+        "tracked_product_id": {
+          "title": "Tracked Product Id",
+          "type": "string"
+        },
+        "last_run_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Run At"
+        },
+        "next_run_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Next Run At"
+        },
+        "last_status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Last Status"
+        }
+      },
+      "required": [
+        "enabled",
+        "cadence",
+        "alert_email",
+        "daily_credit_cap",
+        "tracked_product_id",
+        "last_run_at",
+        "next_run_at",
+        "last_status"
+      ],
+      "title": "WatchOut",
+      "type": "object"
+    },
+    "WatchSettings": {
+      "properties": {
+        "enabled": {
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "cadence": {
+          "default": "daily",
+          "enum": [
+            "daily",
+            "weekly",
+            "both"
+          ],
+          "title": "Cadence",
+          "type": "string"
+        },
+        "alert_email": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Alert Email"
+        },
+        "daily_credit_cap": {
+          "default": 120,
+          "exclusiveMinimum": 0,
+          "title": "Daily Credit Cap",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "enabled",
+        "cadence",
+        "alert_email",
+        "daily_credit_cap"
+      ],
+      "title": "WatchSettings",
+      "type": "object"
+    },
+    "YesNoAnswers": {
+      "properties": {
+        "answers": {
+          "additionalProperties": {
+            "enum": [
+              "yes",
+              "no"
+            ],
+            "type": "string"
+          },
+          "title": "Answers",
+          "type": "object"
+        }
+      },
+      "required": [
+        "answers"
+      ],
+      "title": "YesNoAnswers",
+      "type": "object"
+    },
+    "YesNoQuestion": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "claim": {
+          "title": "Claim",
+          "type": "string"
+        },
+        "question": {
+          "title": "Question",
+          "type": "string"
+        },
+        "answer": {
+          "anyOf": [
+            {
+              "enum": [
+                "yes",
+                "no"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Answer"
+        }
+      },
+      "required": [
+        "id",
+        "claim",
+        "question",
+        "answer"
+      ],
+      "title": "YesNoQuestion",
+      "type": "object"
     }
   }
 }

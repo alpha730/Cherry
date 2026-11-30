@@ -134,6 +134,7 @@ class Settings(BaseSettings):
     # --- Buyer agents (Phase 1): code runs data steps, LLM makes exactly 2 calls per agent
     agent_shortlist_max: int = 5
     agent_query_max_words: int = 8
+    rerun_votes: int = 3  # each re-run decision is asked this many times; majority decides
     claim_min_coverage: float = 0.8  # share of a claim's content words that must be in its source quote
     # mention detection (product-level): ASIN/link, or brand + distinctive model words in one sentence.
     # share of distinctive model words present next to the brand:
@@ -145,7 +146,7 @@ class Settings(BaseSettings):
     gap_price_pct: float = 5.0  # seller price > median of opened candidates by more than this %
     gap_rating: float = 0.2  # seller rating lower than the winners' average by at least this
     gap_reviews_share: float = 0.5  # seller reviews < this share of the winners' median
-    gap_spec_min_winners: int = 2  # a spec is "missing" if at least this many winners state it
+    gap_spec_min_share: float = 0.5  # a spec is "missing" only if at least this share of the winners state it
     gap_majority_share: float = 0.5  # discovery/title/images/A+/badges/ads: seller lacks what > this share of winners have
     # a seller-name token is "generic" (not distinctive) if it appears in >= this share of the live
     # Amazon category-search titles
@@ -155,6 +156,18 @@ class Settings(BaseSettings):
     agent_inspect_max: int = 3  # Amazon Product fetched only for the top N ranked shortlisted ASINs
     agent_temperature: float = 0.3
     agent_timeout_s: float = 60.0  # per-agent LLM time only; Scrapingdog wait/request time is not counted
+
+    # --- Plan limits / usage (Phase 4) ---
+    free_audits_per_month: int = 5  # manual audits per user per calendar month on the free plan
+    usage_exempt_emails: list[str] = Field(default_factory=lambda: ["cherry-eval@example.com"])
+
+    # --- Watchdog + alerts (Phase 4) ---
+    watchdog_check_interval_min: int = 15  # scheduler tick; due jobs run on the tick
+    watchdog_daily_interval_h: int = 24
+    watchdog_weekly_interval_d: int = 7
+    alert_score_points: float = 10.0  # alert when the Cherry Score moves by at least this much
+    resend_base_url: str = "https://api.resend.com"
+    resend_from: str = "Cherry <onboarding@resend.dev>"
 
     # --- Cherry Score weights (context section 9) ---
     weight_discovery: float = 0.15

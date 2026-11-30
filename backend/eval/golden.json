@@ -1,0 +1,78 @@
+{
+  "selected_at": "2026-11-30T14:28:07.519847+00:00",
+  "rule": "(code, from live data): for each category query, among organic Amazon.in results with a price\nwhose title contains every category word (same product type), the LEADER is the product with the most reviews;\nthe SMALL SELLER is the one with the fewest reviews among those with at least `MIN_SMALL_REVIEWS` reviews, a\ndifferent brand than the leader, and a price within `PRICE_BAND` (0.5x-2x) of the leader's price. \"Different brand\"\nis confirmed from each product's brand field (product API: Brand Name, else the brand store, else\nManufacturer, else the brand_url search keyword); if it is missing or\nthe same as the leader's, the next comparable candidate is taken.",
+  "products": [
+    {
+      "category": "kitchen appliance",
+      "query": "mixer grinder",
+      "role": "leader",
+      "asin": "B08CFJBZRK",
+      "brand": "Prestige",
+      "title": "Prestige Iris 750 Watt Mixer Grinder with 4 Jars (3 Stainless Steel + 1 Juicer) | Super Efficient SS Blades | Black | 2Y",
+      "reviews": 75400,
+      "price": 3725,
+      "link": "https://www.amazon.in/dp/B08CFJBZRK",
+      "selected_from_api_call": 780
+    },
+    {
+      "category": "kitchen appliance",
+      "query": "mixer grinder",
+      "role": "small_seller",
+      "asin": "B0D72P8L3B",
+      "brand": "Butterfly Store",
+      "title": "Butterfly Smart Plus 750W Mixer Grinder with 5 Jars",
+      "reviews": 1100,
+      "price": 3299,
+      "link": "https://www.amazon.in/dp/B0D72P8L3B",
+      "selected_from_api_call": 780
+    },
+    {
+      "category": "phone accessory",
+      "query": "fast charger type c",
+      "role": "leader",
+      "asin": "B0HNHFLSM9",
+      "brand": "LCGENS",
+      "title": "100W Fast Charger Adapter with Type C Cable | Warp/Dash Fast Charging Compatible for OnePlus 13/13R/12/12R/11/11R/10/10 ",
+      "reviews": 22000,
+      "price": 499,
+      "link": "https://www.amazon.in/dp/B0HNHFLSM9",
+      "selected_from_api_call": 783
+    },
+    {
+      "category": "phone accessory",
+      "query": "fast charger type c",
+      "role": "small_seller",
+      "asin": "B0HPSWFSFK",
+      "brand": "TRUEBLUE",
+      "title": "65W Fast Charger Adapter & USB-A to Type C Cable Combo, Compatible with OnePlus, Realme, Xiaomi, Redmi, Oppo, Vivo & Oth",
+      "reviews": 45,
+      "price": 389,
+      "link": "https://www.amazon.in/dp/B0HPSWFSFK",
+      "selected_from_api_call": 783
+    },
+    {
+      "category": "skincare",
+      "query": "face wash",
+      "role": "leader",
+      "asin": "B01CCGW4LC",
+      "brand": "Cetaphil Store",
+      "title": "Cetaphil Gentle Skin Hydrating Face Wash 236ml, Paraben Free, Sulphate-Free Gentle Skin Hydrating Cleanser with Niacinam",
+      "reviews": 72400,
+      "price": 639,
+      "link": "https://www.amazon.in/dp/B01CCGW4LC",
+      "selected_from_api_call": 786
+    },
+    {
+      "category": "skincare",
+      "query": "face wash",
+      "role": "small_seller",
+      "asin": "B09RF6YBFJ",
+      "brand": "SkinInspired Store",
+      "title": "SkinInspired Crème Cleanser For Oily Skin Facewash | Cleanser for Men & Women | Face Wash for Oily and Acne Prone Skin |",
+      "reviews": 203,
+      "price": 399,
+      "link": "https://www.amazon.in/dp/B09RF6YBFJ",
+      "selected_from_api_call": 786
+    }
+  ]
+}

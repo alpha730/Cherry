@@ -15,7 +15,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { api } from "@/lib/api";
 import { supabase } from "@/lib/supabase";
+import type { UsageOut } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -29,6 +31,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [usage, setUsage] = useState<UsageOut | null>(null);
 
   useEffect(() => {
     const auth = supabase().auth;
@@ -40,6 +43,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (session === null) router.replace("/login");
   }, [session, router]);
+
+  useEffect(() => {
+    if (!session) return;
+    let live = true;
+    api<UsageOut>("/usage").then((u) => live && setUsage(u)).catch(() => undefined);
+    return () => { live = false; };
+  }, [session, pathname]);
 
   if (!session) {
     return (
@@ -78,7 +88,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link key={href} href={href} className={pathname.startsWith(href) ? "font-medium text-primary" : "text-ink-2"}>{label}</Link>
             ))}
           </nav>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-3">
+            {usage && (
+              <span title={`Resets on ${usage.resets_on}`} className={cn("hidden rounded-full border px-2.5 py-1 text-xs sm:inline",
+                usage.audits_limit !== null && usage.audits_used >= usage.audits_limit ? "border-primary/30 bg-accent text-accent-foreground" : "border-border text-ink-2")}>
+                {usage.audits_limit === null ? `${usage.audits_used} audits this month` : `${usage.audits_used} / ${usage.audits_limit} audits this month`}
+              </span>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger className="flex items-center gap-2 rounded-full border border-border bg-background py-1 pl-1 pr-3 text-sm hover:bg-muted">
                 <span className="flex size-7 items-center justify-center rounded-full bg-accent font-medium text-accent-foreground">

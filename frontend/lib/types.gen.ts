@@ -118,6 +118,7 @@ export type Numbers = number[];
 export type Agents = string[];
 export type FixableBy = "listing" | "business" | "ads";
 export type SellerBehind = boolean;
+export type Unit = ("searches" | "buyers" | "winners" | "products") | null;
 export type Trail = string[];
 export type EvidenceTable = EvidenceRow[];
 export type Reason1 = string;
@@ -289,10 +290,80 @@ export type PickedSeller = boolean;
 export type ShortlistedSeller = boolean;
 export type Reason3 = string | null;
 export type Error5 = string | null;
+export type Votes = (string | null)[];
+export type ShortlistVotes = number;
 export type Decisions = RerunDecision[];
+export type HeldOutN = number;
+export type HeldOutFixedPicks = number;
+export type HeldOutControlPicks = number;
+export type AllN = number;
+export type AllFixedPicks = number;
+export type AllControlPicks = number;
+export type AllFixedShortlists = number;
+export type AllControlShortlists = number;
+export type VotesPerBuyer = number;
+export type Verdict1 = "fix_better" | "no_difference" | "fix_worse";
+export type PersonaId7 = string;
+export type Split2 = "train" | "held_out";
+export type Query4 = string;
+export type KeyTerms = string[];
+export type MatchedBefore = string[];
+export type MatchedAfter = string[];
+export type MatchesBefore = boolean;
+export type MatchesAfter = boolean;
+export type SearchMatch = SearchMatch1[];
+export type MissedSearches = number;
+export type MissedMatchedBefore = number;
+export type MissedMatchedAfter = number;
+export type Id4 = string;
+export type Claim1 = string;
+export type Question = string;
+export type Answer1 = ("yes" | "no") | null;
+export type YesNo = YesNoQuestion[];
+export type SellerFacts = string[];
 export type AcceptedChanges = string[];
 export type AcceptedText = string;
 export type Accepted = string[];
+export type TrackedProductId2 = string;
+export type AuditId1 = string;
+export type Kind = string;
+export type CreatedAt2 = string;
+export type CherryScore1 = number;
+export type Discovery1 = number;
+export type Shortlist2 = number;
+export type Pick2 = number;
+export type RealAi1 = number;
+export type CreditsUsed1 = number;
+export type Points = HistoryPoint[];
+export type AuditId2 = string;
+export type CreatedAt3 = string;
+export type Accepted1 = number;
+export type ProjectedScore = number | null;
+export type Fixes = FixMarker[];
+export type TrackedProductId3 = string;
+export type LatestScore = number | null;
+export type PreviousScore = number | null;
+export type LastChecked = string | null;
+export type LastAuditId = string | null;
+export type LastAuditStatus = string | null;
+export type WatchEnabled = boolean;
+export type Plan = string;
+export type AuditsUsed = number;
+export type AuditsLimit = number | null;
+export type PeriodStart = string;
+export type ResetsOn = string;
+export type Enabled = boolean;
+export type Cadence = "daily" | "weekly" | "both";
+export type AlertEmail = string | null;
+export type DailyCreditCap = number;
+export type TrackedProductId4 = string;
+export type LastRunAt = string | null;
+export type NextRunAt = string | null;
+export type LastStatus = string | null;
+export type Enabled1 = boolean;
+export type Cadence1 = "daily" | "weekly" | "both";
+export type AlertEmail1 = string | null;
+export type DailyCreditCap1 = number;
 
 export interface CherrySchemas {
   ProductSnapshot?: ProductSnapshot;
@@ -319,6 +390,12 @@ export interface CherrySchemas {
   TrailOut?: TrailOut;
   FixResult?: FixResult;
   FixAccept?: FixAccept;
+  YesNoAnswers?: YesNoAnswers;
+  HistoryOut?: HistoryOut;
+  ProductSummary?: ProductSummary;
+  UsageOut?: UsageOut;
+  WatchOut?: WatchOut;
+  WatchSettings?: WatchSettings;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
@@ -548,6 +625,7 @@ export interface EvidenceRow {
   agents: Agents;
   fixable_by: FixableBy;
   seller_behind: SellerBehind;
+  unit: Unit;
   trail: Trail;
 }
 /**
@@ -874,6 +952,13 @@ export interface FixResult {
   held_out_after: SplitRates | null;
   held_out_control: SplitRates | null;
   decisions: Decisions;
+  headline: Headline | null;
+  search_match: SearchMatch;
+  missed_searches: MissedSearches;
+  missed_matched_before: MissedMatchedBefore;
+  missed_matched_after: MissedMatchedAfter;
+  yes_no: YesNo;
+  seller_facts: SellerFacts;
   accepted_changes: AcceptedChanges;
   accepted_text: AcceptedText;
 }
@@ -912,6 +997,53 @@ export interface RerunDecision {
   shortlisted_seller: ShortlistedSeller;
   reason: Reason3;
   error: Error5;
+  votes: Votes;
+  shortlist_votes: ShortlistVotes;
+}
+/**
+ * Fixed vs control under the identical test (the headline). Held-out first.
+ *
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "Headline".
+ */
+export interface Headline {
+  held_out_n: HeldOutN;
+  held_out_fixed_picks: HeldOutFixedPicks;
+  held_out_control_picks: HeldOutControlPicks;
+  all_n: AllN;
+  all_fixed_picks: AllFixedPicks;
+  all_control_picks: AllControlPicks;
+  all_fixed_shortlists: AllFixedShortlists;
+  all_control_shortlists: AllControlShortlists;
+  votes_per_buyer: VotesPerBuyer;
+  verdict: Verdict1;
+}
+/**
+ * A MISSED search (the product was not discovered): its key terms vs the title + search terms.
+ * Word match only -- not a ranking guarantee.
+ *
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "SearchMatch".
+ */
+export interface SearchMatch1 {
+  persona_id: PersonaId7;
+  split: Split2;
+  query: Query4;
+  key_terms: KeyTerms;
+  matched_before: MatchedBefore;
+  matched_after: MatchedAfter;
+  matches_before: MatchesBefore;
+  matches_after: MatchesAfter;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "YesNoQuestion".
+ */
+export interface YesNoQuestion {
+  id: Id4;
+  claim: Claim1;
+  question: Question;
+  answer: Answer1;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
@@ -919,4 +1051,96 @@ export interface RerunDecision {
  */
 export interface FixAccept {
   accepted: Accepted;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "YesNoAnswers".
+ */
+export interface YesNoAnswers {
+  answers: Answers;
+}
+export interface Answers {
+  [k: string]: "yes" | "no";
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "HistoryOut".
+ */
+export interface HistoryOut {
+  tracked_product_id: TrackedProductId2;
+  points: Points;
+  fixes: Fixes;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "HistoryPoint".
+ */
+export interface HistoryPoint {
+  audit_id: AuditId1;
+  kind: Kind;
+  created_at: CreatedAt2;
+  cherry_score: CherryScore1;
+  discovery: Discovery1;
+  shortlist: Shortlist2;
+  pick: Pick2;
+  real_ai: RealAi1;
+  credits_used: CreditsUsed1;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "FixMarker".
+ */
+export interface FixMarker {
+  audit_id: AuditId2;
+  created_at: CreatedAt3;
+  accepted: Accepted1;
+  projected_score: ProjectedScore;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "ProductSummary".
+ */
+export interface ProductSummary {
+  tracked_product_id: TrackedProductId3;
+  latest_score: LatestScore;
+  previous_score: PreviousScore;
+  last_checked: LastChecked;
+  last_audit_id: LastAuditId;
+  last_audit_status: LastAuditStatus;
+  watch_enabled: WatchEnabled;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "UsageOut".
+ */
+export interface UsageOut {
+  plan: Plan;
+  audits_used: AuditsUsed;
+  audits_limit: AuditsLimit;
+  period_start: PeriodStart;
+  resets_on: ResetsOn;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "WatchOut".
+ */
+export interface WatchOut {
+  enabled: Enabled;
+  cadence: Cadence;
+  alert_email: AlertEmail;
+  daily_credit_cap: DailyCreditCap;
+  tracked_product_id: TrackedProductId4;
+  last_run_at: LastRunAt;
+  next_run_at: NextRunAt;
+  last_status: LastStatus;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "WatchSettings".
+ */
+export interface WatchSettings {
+  enabled: Enabled1;
+  cadence: Cadence1;
+  alert_email: AlertEmail1;
+  daily_credit_cap: DailyCreditCap1;
 }

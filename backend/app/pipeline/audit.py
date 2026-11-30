@@ -34,8 +34,9 @@ def start_audit(audit_id: str, user_id: str, tracked: dict) -> None:
 
 class AuditRun:
     def __init__(self, audit_id: str, user_id: str, tracked: dict, sd: ScrapingdogClient | None = None,
-                 router: LLMRouter | None = None) -> None:
+                 router: LLMRouter | None = None, frozen_personas_from: str | None = None) -> None:
         self.audit_id, self.user_id, self.tracked = audit_id, user_id, tracked
+        self.frozen_personas_from = frozen_personas_from  # weekly watchdog: reuse the same personas
         self.sd, self.router = sd or get_scrapingdog(), router or get_router()
         self.ch = events.channel(audit_id)
         self.credits = 0
@@ -132,10 +133,18 @@ class AuditRun:
             await self.audit_step(f"Price band ₹{lo:,}–₹{hi:,} from {len(organic)} live Amazon results for “{category.category}”",
                                   {"price_min": lo, "price_max": hi, "api_call_id": r.api_call_id})
 
-        personas, _ = await build_personas(self.router, snap, category, lo=lo, hi=hi,
-                                           query_language=t.get("query_language") or "mixed",
-                                           target_buyer=t.get("target_buyer"), usp=t.get("usp"),
-                                           audit_id=self.audit_id, user_id=self.user_id, on_switch=self.on_switch)
+        if self.frozen_personas_from:
+            from app.schemas.agent import Persona
+            prows = (await db.table("personas").select("data").eq("audit_id", self.frozen_personas_from).execute()).data
+            personas = sorted([Persona.model_validate(p["data"]) for p in prows], key=lambda p: p.persona_id)
+            await self.audit_step(f"Using the same {len(personas)} buyer personas as the previous full audit")
+        else:
+            personas = None
+        if not personas:
+            personas, _ = await build_personas(self.router, snap, category, lo=lo, hi=hi,
+                                               query_language=t.get("query_language") or "mixed",
+                                               target_buyer=t.get("target_buyer"), usp=t.get("usp"),
+                                               audit_id=self.audit_id, user_id=self.user_id, on_switch=self.on_switch)
         await db.table("personas").insert([
             {"audit_id": self.audit_id, "user_id": self.user_id, "persona_id": p.persona_id, "split": p.split,
              "data": p.model_dump(mode="json")} for p in personas]).execute()
@@ -172,6 +181,11 @@ class AuditRun:
         rows = (await db.table("api_calls").select("credits").eq("audit_id", self.audit_id).execute()).data
         self.credits = sum(r["credits"] or 0 for r in rows)
         status = "done" if done else "failed"
+        try:
+            from app.pipeline.usage import record_usage
+            await record_usage(db, self.user_id, audits=1 if not self.frozen_personas_from else 0, credits=self.credits)
+        except Exception:
+            log.exception("usage update failed")
         await db.table("audits").update({
             "status": status, "credits_used": self.credits, "finished_at": datetime.now(UTC).isoformat(),
             "error": None if done else "all 8 buyer agents failed"}).eq("id", self.audit_id).execute()

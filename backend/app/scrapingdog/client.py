@@ -218,6 +218,13 @@ class ScrapingdogClient:
             return None
 
     # ------------------------------------------------------------ API methods
+    async def account(self) -> Any:
+        """Plan usage from Scrapingdog's /account endpoint. Never cached (it must be live), response redacted."""
+        resp = await raw_get(self.http, "account", {})
+        if resp.status_code != 200:
+            raise ScrapingdogHTTPError("account", f"HTTP {resp.status_code}: {redact(resp.text[:200])}", resp.status_code)
+        return sanitize_response(resp.json())
+
     async def amazon_product(self, asin: str, **kw) -> SDResult:
         return await self.call("amazon_product", {"asin": asin}, **kw)
 

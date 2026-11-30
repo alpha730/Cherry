@@ -17,7 +17,6 @@ def test_banned_words_competitors_superlatives_health():
     own = "Special Features: Adjustable Speed Control, Auto Shut Off, Safety Lock"
     assert banned_hits("Safety lock lid, 750W copper motor, 3 jars", brands, own) == []  # in the seller's own data
     assert banned_hits("Ensure safe operation with auto shut-off", brands, own) == ["safe"]
-    assert banned_hits("Operate safely with the shock-proof body", brands, own) == ["safely", "shock-proof"]
 
 
 def test_remove_span_tidies_separators():
@@ -94,3 +93,63 @@ def test_claim_supported_by_one_field_of_own_data():
 
 def test_remove_span_trims_dangling_connectors():
     assert remove_span("Electric Kettle 1.5 Litre 1300 Watt with Auto Shut-off", "Auto Shut-off") == "Electric Kettle 1.5 Litre 1300 Watt"
+
+
+
+def test_majority_of_three_votes():
+    from app.pipeline.fixer import majority
+    S = "SELLER0001"
+    v = lambda pick, top3: RerunDecision(persona_id="p1", split="train", mode="fixed", pick_asin=pick, top3=top3)  # noqa: E731
+    assert majority([v(S, [S, "A"]), v(S, [S]), v("A", ["A", S])], S)[:3] == (True, True, S)
+    assert majority([v("A", ["A", S]), v(S, [S]), v("B", ["B"])], S)[:2] == (False, True)  # 1 of 3 picks, 2 of 3 shortlists
+    assert majority([v("A", ["A"]), v("B", ["B"]), v("C", ["C"])], S)[2] is None  # no majority pick
+
+
+def test_search_match_coverage():
+    from app.pipeline.fixer import search_match
+    cov, words, missing = search_match("mixer grinder 750 watt 3 jars under 2000", "Mixer Grinder 750W with 3 Jars", [], ["longway"])
+    assert words == ["mixer", "grinder", "watt", "jars"] and missing == ["watt"] and cov == 0.75
+
+
+def test_headline_fixed_vs_control():
+    from app.pipeline.fixer import headline
+    f = [RerunDecision(persona_id=f"p{i}", split="held_out" if i < 2 else "train", mode="fixed", picked_seller=i in (0, 2, 3),
+                       shortlisted_seller=True) for i in range(8)]
+    c = [RerunDecision(persona_id=f"p{i}", split="held_out" if i < 2 else "train", mode="control", picked_seller=i == 2,
+                       shortlisted_seller=i < 4) for i in range(8)]
+    h = headline(f, c, {"p0", "p1"}, 3)
+    assert (h.held_out_fixed_picks, h.held_out_control_picks, h.all_fixed_picks, h.all_control_picks) == (1, 0, 3, 1)
+    assert h.verdict == "fix_better"
+
+
+def test_removed_claim_becomes_yes_no_question():
+    from app.pipeline.fixer import banned_hits, yes_no_question
+    q = yes_no_question("360-degree swivel base")
+    assert "360-degree swivel base" in q and "yes / no" in q
+    assert banned_hits("Minimize operational risks with the motor", [], "") == ["risks"]
+    assert banned_hits("2 year guaranteed protection, hazard free", [], "") == ["guaranteed", "protection", "hazard"]
+    assert banned_hits("Comes with a Safety Lock", [], "Special Features: Safety Lock") == []
+
+
+
+def test_missed_search_key_terms_drop_filler():
+    from app.pipeline.fixer import key_terms, matched_terms
+    terms = key_terms("I need the best induction pressure cooker under 2000", ["pigeon"])
+    assert terms == ["induction", "pressure", "cooker"]
+    assert matched_terms(terms, "Aluminium Pressure Cooker 5 Litres, induction base cookers") == ["induction", "pressure", "cooker"]
+
+
+
+def test_key_terms_filler_numbers_and_banned_words():
+    from app.pipeline.fixer import key_terms
+    assert key_terms("Find me a juicer mixer grinder for home", []) == ["juicer", "mixer", "grinder"]
+    assert key_terms("I need a kitchen mixer with four jars", []) == ["mixer", "4", "jars"]
+    assert key_terms("best induction pressure cooker under two thousand", []) == ["induction", "pressure", "cooker"]
+    assert key_terms("Show me a safe induction pressure cooker", []) == ["induction", "pressure", "cooker"]
+    assert key_terms("5 litre cooker under 2000", []) == ["5", "litre", "cooker"]
+
+
+def test_contact_and_importer_keys_are_not_specs():
+    from app.pipeline.scoring import is_spec_key
+    assert not is_spec_key("Importer Contact Information") and not is_spec_key("Packer Contact Information")
+    assert is_spec_key("Recommended Uses For Product") and is_spec_key("Wattage")

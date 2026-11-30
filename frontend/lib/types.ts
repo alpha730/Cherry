@@ -2,6 +2,13 @@
 export type {
   AgentResult,
   AuditResults,
+  FixMarker,
+  HistoryOut,
+  HistoryPoint,
+  ProductSummary,
+  UsageOut,
+  WatchOut,
+  WatchSettings,
   FixChange,
   FixResult,
   SplitRates,

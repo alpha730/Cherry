@@ -21,6 +21,7 @@ from app.schemas.product import ProductSnapshot  # noqa: E402
 
 EVAL_EMAIL = "cherry-eval@example.com"
 R: list[tuple[str, str, bool, str]] = []
+TABLE: list[str] = []
 
 
 def rec(p, n, ok, ev):
@@ -58,7 +59,8 @@ async def one(h, db, token, asin, frontend):
     end = await wait_fix(h, aid, token)
     f = (await h.get(f"/audits/{aid}/fix", headers=H)).json()
     fx = f.get("fix") or {}
-    rec(asin, "Fix generated", end == "rerun_done" and f["status"] == "done" and bool(fx.get("title")) and bool(fx.get("bullets")),
+    rec(asin, "Fix generated (at least one verified change; unverifiable bullets stay as they are)",
+        end == "rerun_done" and f["status"] == "done" and bool(fx.get("title")) and len(f["changes"]) >= 1,
         f"status={f['status']} error={f.get('error')} changes={len(f['changes'])} bullets={len(fx.get('bullets', []))} "
         f"attributes={[(a['name'], a['value'], a['source']) for a in fx.get('attributes', [])]}")
     if f["status"] != "done":
@@ -121,6 +123,26 @@ async def one(h, db, token, asin, frontend):
         bool(ha) and ha["n"] > 0 and stored.get("held_out_after") == ha,
         f"held-out picks: live {hb['picked_n']}/{hb['n']} → projected {ha['picked_n']}/{ha['n']} (control {hc['picked_n']}/{hc['n']})")
 
+    # 3 votes per buyer, majority
+    votes_ok = all(len(d["votes"]) == 3 for d in dec if not d["error"])
+    rec(asin, "Every re-run decision has 3 votes (majority decides) for fixed and control",
+        votes_ok, f"vote counts: {sorted({len(d['votes']) for d in dec})}; example {dec[0]['persona_id']} {dec[0]['mode']}: {dec[0]['votes']}")
+    hl = f["headline"]
+    TABLE.append(f"{asin} | held-out {hl['held_out_fixed_picks']}/{hl['held_out_n']} vs {hl['held_out_control_picks']}/{hl['held_out_n']} | "
+                 f"all picks {hl['all_fixed_picks']}/{hl['all_n']} vs {hl['all_control_picks']}/{hl['all_n']} | "
+                 f"shortlists {hl['all_fixed_shortlists']} vs {hl['all_control_shortlists']} | {hl['verdict']} | "
+                 f"missed searches matched {f['missed_matched_before']}→{f['missed_matched_after']} of {f['missed_searches']}")
+    for m in f["search_match"]:
+        TABLE.append(f"    missed: “{m['query']}” key terms {m['key_terms']} → matched after {m['matched_after']} "
+                     f"({'ALL' if m['matches_after'] else 'partial'}; before {len(m['matched_before'])}/{len(m['key_terms'])})")
+
+    # yes/no: a "yes" becomes a seller-provided fact
+    if f["yes_no"]:
+        q = f["yes_no"][0]
+        ans = (await h.post(f"/audits/{aid}/fix/answers", json={"answers": {q["id"]: "yes"}}, headers=H)).json()
+        rec(asin, "Yes/no question answered 'yes' is saved as a seller fact", q["claim"] in ans.get("seller_facts", []),
+            f"{len(f['yes_no'])} yes/no questions; answered yes to “{q['claim']}” -> seller_facts={ans.get('seller_facts')}")
+
     # accept / reject state + copy text
     ids = [ch["id"] for ch in f["changes"]]
     accept = [x for x in ids if x == "title" or x == "bullet:1"]
@@ -156,6 +178,9 @@ async def main() -> int:
     async with httpx.AsyncClient(base_url=a.backend, timeout=180) as h:
         for asin in a.asin:
             await one(h, db, token, asin, a.frontend)
+    print("\nFIXED vs CONTROL + SEARCH MATCH")
+    for line in TABLE:
+        print("  " + line)
     print("\nSUMMARY")
     for p, n, ok, _ in R:
         print(f"  {'PASS' if ok else 'FAIL'}  [{p}] {n}")

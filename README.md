@@ -168,6 +168,14 @@ ran them against live APIs and reported the results back after each phase. Decis
 matched, how a loss reason is accepted, and the fixed-vs-control headline were made by the team after reviewing real
 outputs.
 
+**Landing page:** adapted from the 21st.dev community template
+[Botanical 3D Flower Landing Page ("Florilegium")](https://21st.dev/community/templates/botanical-3d-flower-landing-page)
+by **Kedhareswer Naidu** (MIT License), pulled through the 21st.dev MCP. Cherry keeps its idea of one 3D object that never
+cuts and changes at every scroll step, plus its scroll-to-scene math (credited with the MIT notice in
+`frontend/components/landing/scroll-math.ts`). The flower became a low-poly cherry rebuilt in react-three-fiber (seed →
+roots → blossom → fruit → harvest → crate). The page makes no API calls: its numbers are copied from one real audit into
+`frontend/content/example-audit.json` and labelled as such.
+
 ## Known limits
 
 - Amazon reviews API is not available, so reasons use rating and review counts, not review text.

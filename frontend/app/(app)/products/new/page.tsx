@@ -74,7 +74,7 @@ export default function NewProductPage() {
     <div className="mx-auto max-w-2xl">
       <PageHeader title="Add a product" subtitle="Paste the Amazon.in link. Cherry fetches the live listing." />
       {!created && (
-        <form onSubmit={submit} className="space-y-5 rounded-xl border border-border bg-card p-5">
+        <form onSubmit={submit} className="space-y-5 rounded-xl border border-border glass-card p-5">
           <div className="space-y-1.5">
             <Label htmlFor="link">Amazon.in product link</Label>
             <Input id="link" placeholder="https://www.amazon.in/…/dp/B0XXXXXXXX or https://amzn.in/d/…" value={link}

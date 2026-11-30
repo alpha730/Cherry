@@ -64,7 +64,7 @@ export default function ResultsPage() {
         </div>
       )}
       <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
-        <section className="rounded-xl border border-border bg-card p-6 text-center">
+        <section className="rounded-xl border border-border glass-card p-6 text-center">
           <p className="text-sm text-ink-2">Cherry Score</p>
           <p className="font-heading text-7xl font-bold tracking-tight text-primary">{Math.round(s.cherry_score)}</p>
           <p className="text-sm text-muted-foreground">out of 100</p>
@@ -74,7 +74,7 @@ export default function ResultsPage() {
             over {s.n_agents} completed buyer agents{failedAgents.length ? ` (${failedAgents.length} failed, excluded)` : ""}.
           </p>
         </section>
-        <section className="rounded-xl border border-border bg-card p-6">
+        <section className="rounded-xl border border-border glass-card p-6">
           <h2 className="font-heading text-lg font-semibold">How buyers&apos; AI agents treated you</h2>
           <Funnel s={s} chatgptUnavailable={!!chatgpt && !chatgpt.available} chatgptError={chatgpt?.error} />
         </section>
@@ -100,7 +100,7 @@ export default function ResultsPage() {
 
       <section className="mt-8">
         <h2 className="mb-3 font-heading text-lg font-semibold">Your product vs the products that won</h2>
-        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <div className="overflow-x-auto rounded-xl border border-border glass-card">
           <table className="w-full min-w-[720px] text-sm">
             <thead className="bg-muted text-left text-xs text-ink-2">
               <tr><th className="p-3">Product</th><th className="p-3">Price</th><th className="p-3">Rating</th><th className="p-3">Reviews</th><th className="p-3">Images</th><th className="p-3">A+</th><th className="p-3">Amazon&apos;s Choice</th><th className="p-3">Picked by</th></tr>
@@ -124,7 +124,7 @@ export default function ResultsPage() {
       <section className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="min-w-0">
           <h2 className="mb-3 font-heading text-lg font-semibold">Query by query</h2>
-          <ul className="divide-y divide-border rounded-xl border border-border bg-card">
+          <ul className="divide-y divide-border rounded-xl border border-border glass-card">
             {r.per_query.map((q) => (
               <li key={q.persona_id} className="flex items-center gap-3 p-3 text-sm">
                 {q.outcome === "won" ? <CheckCircle2 className="size-4 text-success" /> : q.outcome === "lost" ? <XCircle className="size-4 text-primary" />
@@ -199,7 +199,7 @@ function Funnel({ s, chatgptUnavailable, chatgptError }: { s: ScoreRates; chatgp
 function ReasonCard({ reason, rows, n, auditId }: { reason: Reason; rows: Record<string, EvidenceRow>; n: number; auditId: string }) {
   const tag = TAG[reason.fixable_by];
   return (
-    <div className="flex flex-col rounded-xl border border-border bg-card p-4">
+    <div className="flex flex-col rounded-xl border border-border glass-card p-4">
       <span className={cn("self-start rounded-full px-2 py-0.5 text-xs font-medium", tag.cls)}>{tag.label}</span>
       <p className="mt-2 font-medium leading-snug">{reason.reason}</p>
       <p className="mt-1 text-xs text-ink-2">Affects {reason.agents_affected.length} of {n} buyers</p>

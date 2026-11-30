@@ -45,7 +45,7 @@ export default function LiveAuditPage() {
         <div className="min-w-0 flex-1">
           {s.snapshot ? <ProductCard snapshot={s.snapshot} compact /> : <Skeleton className="h-24 w-full" />}
         </div>
-        <div className="flex w-full flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:w-72">
+        <div className="flex w-full flex-col gap-3 rounded-xl border border-border glass-card p-4 sm:w-72">
           <div className="flex items-center justify-between text-sm">
             <span className="font-medium">
               {s.status === "done" ? "Audit complete" : s.status === "failed" ? "Audit failed" : "Agents shopping…"}

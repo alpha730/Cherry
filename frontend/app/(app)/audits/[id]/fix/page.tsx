@@ -123,9 +123,9 @@ export default function FixPage() {
       </div>
 
       {state === "loading" && <Skeleton className="h-64 w-full" />}
-      {state === "none" && <p className="rounded-xl border border-dashed border-input bg-card p-8 text-center text-sm text-ink-2">No fix yet. Generate one to see the rewrite and its measured effect.</p>}
+      {state === "none" && <p className="rounded-xl border border-dashed border-input glass-card p-8 text-center text-sm text-ink-2">No fix yet. Generate one to see the rewrite and its measured effect.</p>}
       {state === "running" && (
-        <div className="rounded-xl border border-border bg-card p-5 text-sm">
+        <div className="rounded-xl border border-border glass-card p-5 text-sm">
           <p className="flex items-center gap-2 font-medium"><Loader2 className="size-4 animate-spin" /> Writing → verifying → re-running buyers…</p>
           <ul className="mt-3 space-y-1 text-ink-2">{progress.map((m, i) => <li key={i}>• {m}</li>)}</ul>
           {progress.length === 0 && <button className="mt-2 text-xs text-primary underline" onClick={() => { listen(); }}>Show live progress</button>}
@@ -152,7 +152,7 @@ export default function FixPage() {
               {fix.changes.map((c) => {
                 const on = fix.accepted_changes.includes(c.id);
                 return (
-                  <div key={c.id} id={`change-${c.id}`} className={cn("rounded-xl border bg-card p-4", on ? "border-success/40" : "border-border")}>
+                  <div key={c.id} id={`change-${c.id}`} className={cn("rounded-xl border glass-card p-4", on ? "border-success/40" : "border-border")}>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm font-medium">{c.label}</span>
                       <button onClick={() => toggle(c)}
@@ -215,7 +215,7 @@ export default function FixPage() {
               <h2 className="mb-3 font-heading text-lg font-semibold">Beyond the listing</h2>
               <div className="grid gap-3 md:grid-cols-2">
                 {fix.fix.advice.map((a) => (
-                  <div key={a.key} className="rounded-xl border border-border bg-card p-4 text-sm">
+                  <div key={a.key} className="rounded-xl border border-border glass-card p-4 text-sm">
                     <span className={cn("rounded-full px-2 py-0.5 text-xs", a.fixable_by === "ads" ? "bg-muted text-ink-2" : "bg-warning-bg text-warning")}>
                       {a.fixable_by === "ads" ? "Ads" : "Business"}
                     </span>
@@ -253,7 +253,7 @@ function Headline({ fix }: { fix: FixResult }) {
   const tone = h.verdict === "fix_better" ? "text-success" : h.verdict === "fix_worse" ? "text-primary" : "text-ink-2";
   return (
     <section className="space-y-4">
-      <div className="rounded-xl border border-primary/30 bg-card p-5">
+      <div className="rounded-xl border border-primary/30 glass-card p-5">
         <p className="text-xs font-medium uppercase tracking-wide text-primary">Same buyers, same test · fixed listing vs your current listing</p>
         {h.held_out_n > 0 && (
           <p className="mt-2 font-heading text-2xl font-bold">
@@ -269,7 +269,7 @@ function Headline({ fix }: { fix: FixResult }) {
         </p>
         <p className="mt-2 text-xs text-muted-foreground">Each buyer decided {h.votes_per_buyer} times between its own top 3 (exactly as fetched) and the listing; ≥2 of {h.votes_per_buyer} votes count. Hover the dots for each buyer&apos;s votes. Held-out buyers were not used to write the fix.</p>
       </div>
-      <div className="rounded-xl border border-border bg-card p-4 text-sm">
+      <div className="rounded-xl border border-border glass-card p-4 text-sm">
         <p className="text-xs font-medium uppercase tracking-wide text-ink-2">Live → projected (mostly from being seen)</p>
         <p className="mt-1 text-ink-2">
           Cherry Score {Math.round(b.cherry_score)} → {Math.round(a.cherry_score)} with the fix ({Math.round(c.cherry_score)} for your current listing in the same test).
@@ -284,7 +284,7 @@ function Headline({ fix }: { fix: FixResult }) {
 function MissedSearches({ fix }: { fix: FixResult }) {
   if (!fix.missed_searches) return null;
   return (
-    <section className="rounded-xl border border-border bg-card p-4">
+    <section className="rounded-xl border border-border glass-card p-4">
       <h2 className="font-heading text-lg font-semibold">Searches that missed you</h2>
       <p className="text-sm text-ink-2">
         Now matches <b>{fix.missed_matched_after} of {fix.missed_searches}</b> missed searches (before: {fix.missed_matched_before}).

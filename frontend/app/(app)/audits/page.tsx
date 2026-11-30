@@ -33,7 +33,7 @@ export default function AuditsPage() {
                     body="Run an audit on a tracked product to watch 8 buyer agents shop for it live." />
       )}
       {items && items.length > 0 && (
-        <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+        <div className="divide-y divide-border overflow-hidden rounded-xl border border-border glass-card">
           {items.map((a) => (
             <Link key={a.id} href={`/audits/${a.id}`} className="flex items-center gap-4 px-4 py-3 hover:bg-muted/60">
               <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-white">

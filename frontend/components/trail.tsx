@@ -30,8 +30,8 @@ export function TrailProvider({ auditId, children }: { auditId: string; children
     <TrailCtx value={setField}>
       {children}
       {field && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/20" onClick={() => setField(null)}>
-          <aside className="h-full w-full max-w-md overflow-y-auto border-l border-border bg-card p-5 shadow-xl"
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/25 backdrop-blur-[2px]" onClick={() => setField(null)}>
+          <aside className="h-full w-full max-w-md overflow-y-auto border-l border-border glass p-5"
                  onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-2">
               <div>

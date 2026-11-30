@@ -29,7 +29,7 @@ export default function HistoryIndex() {
                     action={<Link href="/products/new" className="text-sm font-medium text-primary hover:underline">Add a product</Link>} />
       )}
       {items && items.length > 0 && (
-        <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+        <div className="divide-y divide-border overflow-hidden rounded-xl border border-border glass-card">
           {items.map((p) => {
             const s = sum[p.id];
             const tone = scoreTone(s?.latest_score);

@@ -77,7 +77,7 @@ function QueryCard({ query, personaId, chatgpt, aiMode, chatgptError }: {
   const [tab, setTab] = useState<"ai_mode" | "chatgpt">("ai_mode");
   const c = tab === "ai_mode" ? aiMode : chatgpt;
   return (
-    <div className="rounded-xl border border-border bg-card">
+    <div className="rounded-xl border border-border glass-card">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-4">
         <p className="font-medium">“{query}”</p>
         <div className="flex gap-1 rounded-lg bg-muted p-1 text-sm">

@@ -47,7 +47,7 @@ export default function HistoryPage() {
       )}
       {h && h.points.length > 0 && (
         <div className="space-y-6">
-          <section className="rounded-xl border border-border bg-card p-4">
+          <section className="rounded-xl border border-border glass-card p-4">
             <h2 className="mb-2 font-heading font-semibold">Cherry Score</h2>
             <div className="h-64 w-full">
               <ResponsiveContainer>
@@ -65,7 +65,7 @@ export default function HistoryPage() {
               </ResponsiveContainer>
             </div>
           </section>
-          <section className="rounded-xl border border-border bg-card p-4">
+          <section className="rounded-xl border border-border glass-card p-4">
             <h2 className="mb-2 font-heading font-semibold">The four rates (%)</h2>
             <div className="h-64 w-full">
               <ResponsiveContainer>
@@ -83,7 +83,7 @@ export default function HistoryPage() {
               </ResponsiveContainer>
             </div>
           </section>
-          <section className="overflow-x-auto rounded-xl border border-border bg-card">
+          <section className="overflow-x-auto rounded-xl border border-border glass-card">
             <table className="w-full min-w-[560px] text-sm">
               <thead className="bg-muted text-left text-xs text-ink-2"><tr><th className="p-2">When</th><th>Run</th><th>Score</th><th>D</th><th>S</th><th>P</th><th>R</th><th>Credits</th></tr></thead>
               <tbody>

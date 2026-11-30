@@ -37,7 +37,7 @@ export function AgentCard({ view, sellerAsin }: { view: AgentView; sellerAsin?: 
   }
 
   return (
-    <div className={cn("flex flex-col rounded-xl border bg-card p-4", error ? "border-primary/40" : "border-border")}>
+    <div className={cn("flex flex-col rounded-xl border glass-card p-4", error ? "border-primary/40" : "border-border")}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-heading font-semibold">{p.name}</p>

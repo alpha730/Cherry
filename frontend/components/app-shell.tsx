@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { Boxes, History, LogOut, ScanSearch } from "lucide-react";
 import { Logo } from "@/components/logo";
+import { ThemeToggle } from "@/components/theme";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -63,14 +64,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen">
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar px-4 py-5 md:flex">
+      <aside className="glass sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar px-4 py-5 md:flex">
         <Link href="/products" className="px-2"><Logo /></Link>
         <nav className="mt-8 flex flex-col gap-1">
           {NAV.map(({ href, label, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`);
             return (
               <Link key={href} href={href}
-                    className={cn("flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] transition-colors",
+                    className={cn("flex items-center gap-3 rounded-lg px-3 py-2 text-[15px] transition-colors duration-200",
                       active ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground"
                              : "text-ink-2 hover:bg-muted hover:text-foreground")}>
                 <Icon className="size-4" /> {label}
@@ -81,7 +82,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center justify-between gap-4 border-b border-border bg-card px-4 md:px-8">
+        <header className="glass sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-border px-4 md:px-8">
           <div className="md:hidden"><Logo /></div>
           <nav className="flex gap-3 text-sm md:hidden">
             {NAV.map(({ href, label }) => (
@@ -89,6 +90,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3">
+            <span className="hidden sm:contents"><ThemeToggle /></span>
             {usage && (
               <span title={`Resets on ${usage.resets_on}`} className={cn("hidden rounded-full border px-2.5 py-1 text-xs sm:inline",
                 usage.audits_limit !== null && usage.audits_used >= usage.audits_limit ? "border-primary/30 bg-accent text-accent-foreground" : "border-border text-ink-2")}>
@@ -96,7 +98,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             )}
             <DropdownMenu>
-              <DropdownMenuTrigger className="flex items-center gap-2 rounded-full border border-border bg-background py-1 pl-1 pr-3 text-sm hover:bg-muted">
+              <DropdownMenuTrigger className="flex items-center gap-2 rounded-full border border-border bg-background/60 py-1 pl-1 pr-3 text-sm transition-colors duration-200 hover:bg-muted">
                 <span className="flex size-7 items-center justify-center rounded-full bg-accent font-medium text-accent-foreground">
                   {email.slice(0, 1).toUpperCase()}
                 </span>

@@ -7,7 +7,7 @@ export function EmptyState({ icon: Icon, title, body, action }: {
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-input bg-card px-6 py-16 text-center">
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-input glass-card px-6 py-16 text-center">
       <span className="flex size-11 items-center justify-center rounded-full bg-accent text-accent-foreground">
         <Icon className="size-5" />
       </span>

@@ -10,6 +10,7 @@
   --font-sans: var(--font-inter);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-space-grotesk);
+  --font-serif: var(--font-instrument-serif);
   --color-ink-2: var(--ink-2);
   --color-success: var(--success);
   --color-success-bg: var(--success-bg);
@@ -53,25 +54,27 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Cherry tokens: stone neutrals + cherry red (from designs/*.dc.html). Light theme first.
+ * Surfaces are glass: semi-transparent + a light 1px edge + a soft shadow, over a cherry-tinted backdrop.
+ * --card / --popover are translucent, so every bg-card surface is glass without per-page styling. */
 :root {
-  /* Cherry tokens — taken from designs/*.dc.html (stone neutrals + rose accent). Light theme first. */
-  --background: #FAFAF9;
+  --background: #FBF8F8;
   --foreground: #1C1917;
-  --card: #FFFFFF;
+  --card: rgb(255 255 255 / 0.78);
   --card-foreground: #1C1917;
-  --popover: #FFFFFF;
+  --popover: rgb(255 255 255 / 0.86);
   --popover-foreground: #1C1917;
   --primary: #BE123C;
   --primary-foreground: #FFFFFF;
-  --secondary: #F5F5F4;
+  --secondary: rgb(245 245 244 / 0.8);
   --secondary-foreground: #1C1917;
-  --muted: #F5F5F4;
-  --muted-foreground: #78716C;
+  --muted: rgb(241 238 237 / 0.75);
+  --muted-foreground: #6F6863;
   --accent: #FFF1F2;
   --accent-foreground: #9F1239;
   --destructive: #9F1239;
-  --border: #E7E5E4;
-  --input: #D6D3D1;
+  --border: rgb(120 100 100 / 0.16);
+  --input: rgb(120 100 100 / 0.28);
   --ring: #FDA4AF;
   --ink-2: #57534E;
   --success: #047857;
@@ -84,48 +87,76 @@
   --chart-4: #047857;
   --chart-5: #A8A29E;
   --radius: 0.75rem;
-  --sidebar: #FFFFFF;
+  --sidebar: rgb(255 255 255 / 0.55);
   --sidebar-foreground: #1C1917;
   --sidebar-primary: #BE123C;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #FFF1F2;
+  --sidebar-accent: rgb(255 228 230 / 0.75);
   --sidebar-accent-foreground: #9F1239;
-  --sidebar-border: #E7E5E4;
+  --sidebar-border: rgb(120 100 100 / 0.14);
   --sidebar-ring: #FDA4AF;
+
+  /* glass */
+  --glass-bg: rgb(255 255 255 / 0.6);          /* chrome + panels (blurred) */
+  --glass-bg-dense: rgb(255 255 255 / 0.8);    /* data surfaces (no blur, stays crisp) */
+  --glass-border: rgb(255 255 255 / 0.85);     /* inner light edge */
+  --glass-blur: 16px;
+  --glass-shadow: 0 1px 2px rgb(28 25 23 / 0.04), 0 10px 30px -12px rgb(136 19 55 / 0.16);
+  --glass-shadow-hover: 0 2px 4px rgb(28 25 23 / 0.05), 0 18px 40px -14px rgb(136 19 55 / 0.26);
+  --glass-fallback: #FFFFFF;                   /* where backdrop-filter is unsupported */
+  --blob-1: rgb(225 29 72 / 0.13);
+  --blob-2: rgb(251 113 133 / 0.16);
+  --blob-3: rgb(190 18 60 / 0.08);
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #110B0D;
+  --foreground: #F5EFF0;
+  --card: rgb(34 24 28 / 0.72);
+  --card-foreground: #F5EFF0;
+  --popover: rgb(30 21 25 / 0.88);
+  --popover-foreground: #F5EFF0;
+  --primary: #F43F5E;
+  --primary-foreground: #1F0A10;
+  --secondary: rgb(255 255 255 / 0.07);
+  --secondary-foreground: #F5EFF0;
+  --muted: rgb(255 255 255 / 0.06);
+  --muted-foreground: #ADA4A7;
+  --accent: rgb(244 63 94 / 0.16);
+  --accent-foreground: #FDA4AF;
+  --destructive: #FB7185;
+  --border: rgb(255 255 255 / 0.1);
+  --input: rgb(255 255 255 / 0.16);
+  --ring: #9F1239;
+  --ink-2: #D9D0D3;
+  --success: #34D399;
+  --success-bg: rgb(16 185 129 / 0.12);
+  --warning: #FBBF24;
+  --warning-bg: rgb(245 158 11 / 0.12);
+  --chart-1: #F43F5E;
+  --chart-2: #A8A29E;
+  --chart-3: #FBBF24;
+  --chart-4: #34D399;
+  --chart-5: #57534E;
+  --sidebar: rgb(28 19 23 / 0.55);
+  --sidebar-foreground: #F5EFF0;
+  --sidebar-primary: #F43F5E;
+  --sidebar-primary-foreground: #1F0A10;
+  --sidebar-accent: rgb(244 63 94 / 0.16);
+  --sidebar-accent-foreground: #FDA4AF;
+  --sidebar-border: rgb(255 255 255 / 0.08);
+  --sidebar-ring: #9F1239;
+
+  --glass-bg: rgb(34 23 28 / 0.55);
+  --glass-bg-dense: rgb(30 21 25 / 0.82);
+  --glass-border: rgb(255 255 255 / 0.08);
+  --glass-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -12px rgb(0 0 0 / 0.55);
+  --glass-shadow-hover: 0 2px 4px rgb(0 0 0 / 0.35), 0 20px 44px -14px rgb(190 18 60 / 0.35);
+  --glass-fallback: #1E1519;
+  --blob-1: rgb(225 29 72 / 0.22);
+  --blob-2: rgb(136 19 55 / 0.3);
+  --blob-3: rgb(244 63 94 / 0.1);
 }
 
 @layer base {
@@ -141,4 +172,59 @@
 }
 @layer base {
   h1, h2, h3, .font-heading { font-family: var(--font-space-grotesk), system-ui, sans-serif; letter-spacing: -0.02em; }
+  /* Soft cherry blobs behind every page. Pure gradients (no filter), fixed, so scrolling costs nothing. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(42rem 30rem at 8% -6%, var(--blob-1), transparent 70%),
+      radial-gradient(36rem 28rem at 96% 4%, var(--blob-2), transparent 70%),
+      radial-gradient(48rem 34rem at 70% 108%, var(--blob-3), transparent 70%);
+  }
+}
+
+/* ---------- glass utilities ---------- */
+/* Blurred glass: app chrome (sidebar, top bar, tab bar), popovers, toasts, dialogs, hero panels.
+   Use sparingly: never inside long lists. */
+@utility glass {
+  background-color: var(--glass-bg);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  box-shadow: inset 0 1px 0 0 var(--glass-border), var(--glass-shadow);
+}
+/* Dense glass: cards, tables, data. Translucent, light edge + soft shadow, NO blur, so numbers stay crisp. */
+@utility glass-card {
+  background-color: var(--glass-bg-dense);
+  box-shadow: inset 0 1px 0 0 var(--glass-border), var(--glass-shadow);
+}
+/* Hover lift for clickable cards. */
+@utility lift {
+  transition: transform 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
+  &:hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 0 var(--glass-border), var(--glass-shadow-hover); }
+}
+/* Fade + rise on mount (fill-mode backwards: no transform left behind afterwards). */
+@utility rise-in {
+  animation: cherry-rise 240ms var(--ease-out) backwards;
+}
+@keyframes cherry-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.glass-card, [data-slot="card"] { animation: cherry-rise 240ms var(--ease-out) backwards; }
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background-color: var(--glass-fallback); }
+  .glass-card { background-color: var(--glass-fallback); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

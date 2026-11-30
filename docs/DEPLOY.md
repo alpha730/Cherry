@@ -24,12 +24,16 @@ claimed with one conditional database update before it runs, so the cron and the
    | Variable | Value |
    |---|---|
    | `SCRAPINGDOG_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | from `.env` |
-   | `GROQ_LIMITS`, `GEMINI_LIMITS`, `OPENROUTER_LIMITS` | from `.env` (JSON, paste as is) |
    | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY` | from `.env` |
    | `RESEND_API_KEY` | from `.env` |
    | `REAL_AI_QUERIES`, `SCRAPINGDOG_CONCURRENCY`, `SCRAPINGDOG_TIMEOUT_S`, `API_CACHE_TTL_HOURS`, `LLM_TIMEOUT_S` | from `.env` |
    | `WATCHDOG_TOKEN` | a new long random string, e.g. `python -c "import secrets; print(secrets.token_urlsafe(32))"`; the same value goes into GitHub (step 4) |
    | `CORS_ORIGINS` | `["https://<your-app>.vercel.app"]`, set after step 2 gives you the Vercel URL |
+
+   **Leave `GROQ_LIMITS`, `GEMINI_LIMITS` and `OPENROUTER_LIMITS` unset on Render.** The backend has built-in
+   defaults matching the measured free-tier limits (RPM / TPM / requests per day per model). Set one only to override
+   a model; quotes and surrounding spaces are tolerated, and an invalid value logs a one-line warning naming the
+   variable (never its value) and falls back to the defaults instead of crashing the deploy.
 
    Already set by `render.yaml`: `HOST=0.0.0.0`, `PYTHON_VERSION=3.14.4`, **`DEV_MODE=true`**. Keep `DEV_MODE=true`
    for the hackathon (it keeps the tiny-quota premium Flash models out of every route); switch it to `false` after the

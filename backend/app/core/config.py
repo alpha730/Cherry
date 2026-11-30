@@ -3,11 +3,16 @@
 Per project rule 8, config holds ONLY: API keys, model IDs, score weights,
 Scrapingdog credit prices, concurrency/time limits, plan limits.
 """
+import json
+import logging
 from functools import lru_cache
 from pathlib import Path
+from typing import Annotated, Any
 
-from pydantic import BaseModel, Field
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+log = logging.getLogger(__name__)
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -18,6 +23,57 @@ class ModelLimits(BaseModel):
     rpm: int = Field(gt=0)
     tpm: int | None = Field(default=None, gt=0)  # None = provider publishes no token limit
     rpd: int | None = Field(default=None, gt=0)
+
+
+# Built-in free-tier limits as measured with scripts/verify_apis.py (2026-11-30). GROQ_LIMITS / GEMINI_LIMITS /
+# OPENROUTER_LIMITS are optional: entries given there override these per model; a bad value falls back to these.
+DEFAULT_LIMITS: dict[str, dict[str, dict[str, int | None]]] = {
+    "groq": {
+        "openai/gpt-oss-120b": {"rpm": 30, "tpm": 8000, "rpd": 1000},
+        "openai/gpt-oss-20b": {"rpm": 30, "tpm": 8000, "rpd": 1000},
+        "qwen/qwen3.8-27b": {"rpm": 30, "tpm": 8000, "rpd": 1000},
+    },
+    "gemini": {
+        "gemini-3.8-flash": {"rpm": 5, "tpm": 250000, "rpd": 20},
+        "gemini-3.6-flash": {"rpm": 5, "tpm": 250000, "rpd": 20},
+        "gemini-4-hydrogen": {"rpm": 5, "tpm": 250000, "rpd": 20},
+        "gemini-3.5-flash-lite": {"rpm": 15, "tpm": 250000, "rpd": 500},
+        "gemini-3.1-flash-lite": {"rpm": 15, "tpm": 250000, "rpd": 500},
+        "gemma-4-31b-it": {"rpm": 30, "tpm": 16000, "rpd": 14400},
+    },
+    "openrouter": {
+        "nvidia/nemotron-3-ultra-550b-a55b:free": {"rpm": 20, "tpm": None, "rpd": 50},
+        "nvidia/nemotron-3.5-super-vl:free": {"rpm": 20, "tpm": None, "rpd": 50},
+    },
+}
+
+
+def _default_limits(provider: str) -> dict[str, ModelLimits]:
+    return {m: ModelLimits(**v) for m, v in DEFAULT_LIMITS[provider].items()}
+
+
+def parse_limits(provider: str, raw: Any) -> dict[str, ModelLimits]:
+    """Defaults merged with the env value. Tolerates surrounding quotes/whitespace; a bad value logs one warning
+    naming the field (never the value) and returns the defaults instead of crashing startup."""
+    field = f"{provider.upper()}_LIMITS"
+    out = _default_limits(provider)
+    if raw is None:
+        return out
+    try:
+        if isinstance(raw, str):
+            text = raw.strip()
+            while len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"":
+                text = text[1:-1].strip()
+            if not text:
+                return out
+            raw = json.loads(text)
+        if not isinstance(raw, dict):
+            raise ValueError("not a JSON object")
+        out.update({str(m): v if isinstance(v, ModelLimits) else ModelLimits.model_validate(v) for m, v in raw.items()})
+        return out
+    except (ValueError, TypeError, ValidationError):
+        log.warning("%s is not valid JSON of {model: {rpm, tpm, rpd}}; using the built-in defaults", field)
+        return _default_limits(provider)
 
 
 class Settings(BaseSettings):
@@ -135,10 +191,18 @@ class Settings(BaseSettings):
     #   GROQ_LIMITS={"<model-id>": {"rpm": .., "tpm": .., "rpd": ..}}
     # No defaults: set from the real limits verify_apis.py reports. A model without an entry
     # cannot be called (the limiter refuses).
-    groq_limits: dict[str, ModelLimits] = Field(default_factory=dict)
-    gemini_limits: dict[str, ModelLimits] = Field(default_factory=dict)
+    # Optional (built-in defaults in DEFAULT_LIMITS). NoDecode: parsed by parse_limits, never by the env source,
+    # so a quoted or malformed value can no longer crash startup.
+    groq_limits: Annotated[dict[str, ModelLimits], NoDecode] = Field(default_factory=lambda: _default_limits("groq"))
+    gemini_limits: Annotated[dict[str, ModelLimits], NoDecode] = Field(default_factory=lambda: _default_limits("gemini"))
     # OpenRouter limits are per key; keyed by model id for the limiter. Values from verify_apis.py (/key + headers).
-    openrouter_limits: dict[str, ModelLimits] = Field(default_factory=dict)
+    openrouter_limits: Annotated[dict[str, ModelLimits], NoDecode] = Field(
+        default_factory=lambda: _default_limits("openrouter"))
+
+    @field_validator("groq_limits", "gemini_limits", "openrouter_limits", mode="before")
+    @classmethod
+    def _limits(cls, v: Any, info) -> dict[str, ModelLimits]:
+        return parse_limits(info.field_name.removesuffix("_limits"), v)
     # Emergency-only OpenRouter models must be ":free" AND from these families.
     openrouter_allowed_families: list[str] = Field(default_factory=lambda: ["qwen", "deepseek", "nvidia"])
 

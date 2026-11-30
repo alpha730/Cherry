@@ -29,12 +29,8 @@ services:
         sync: false
       - key: OPENROUTER_API_KEY
         sync: false
-      - key: GROQ_LIMITS
-        sync: false
-      - key: GEMINI_LIMITS
-        sync: false
-      - key: OPENROUTER_LIMITS
-        sync: false
+      # GROQ_LIMITS / GEMINI_LIMITS / OPENROUTER_LIMITS are optional: built-in measured free-tier defaults
+      # are used when unset (add one only to override a model's limits).
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY

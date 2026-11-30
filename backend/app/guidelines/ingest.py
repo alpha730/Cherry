@@ -10,6 +10,7 @@ from datetime import UTC, datetime, timedelta
 
 from app.core.config import get_settings
 from app.core.supabase import get_service_client
+from app.scrapingdog.budget import CreditCap, CreditCapReached
 from app.scrapingdog.client import cache_key_for, get_scrapingdog
 from app.scrapingdog.http import build_params
 from app.core.redact import strip_secret_params
@@ -61,8 +62,10 @@ async def _cached(db, src: dict, max_age: timedelta) -> tuple[str, datetime] | N
     return rows[0]["response"]["html"], datetime.fromisoformat(rows[0]["created_at"])
 
 
-async def ingest(force: bool = False, only: list[str] | None = None) -> IngestReport:
+async def ingest(force: bool = False, only: list[str] | None = None, *, max_credits: int) -> IngestReport:
+    """max_credits: hard cap; ingest stops BEFORE a fetch whose worst case (10 per scrape) would exceed it."""
     s = get_settings()
+    cap = CreditCap(max_credits)
     db = await get_service_client()
     window = timedelta(days=s.guideline_refresh_days)
     report = IngestReport()
@@ -82,7 +85,9 @@ async def ingest(force: bool = False, only: list[str] | None = None) -> IngestRe
                 page, fetched = hit
                 rep.from_cache = True
             else:
-                res = await get_scrapingdog().call("scrape", _params(src), use_cache=False, max_retries=1)
+                cap.reserve("scrape", src["key"])  # raises CreditCapReached before sending anything
+                res = await get_scrapingdog().call("scrape", _params(src), use_cache=False, max_retries=0)
+                cap.spend(src["key"], res.credits)
                 page = (res.data or {}).get("html", "") if isinstance(res.data, dict) else ""
                 fetched, rep.credits, api_call_id = datetime.now(UTC), res.credits, res.call_id
             chunks = chunk_page(page)
@@ -96,6 +101,10 @@ async def ingest(force: bool = False, only: list[str] | None = None) -> IngestRe
             await db.table("guideline_chunks").delete().eq("source_key", src["key"]).execute()
             await db.table("guideline_chunks").insert(rows).execute()
             rep.status, rep.chunks, rep.fetched_at = "ingested", len(rows), fetched.isoformat()
+        except CreditCapReached as e:  # nothing was sent; stop here (later sources would need credits too)
+            rep.status, rep.error = "capped", str(e)
+            log.warning("guideline ingest stopped: %s", e)
+            break
         except Exception as e:
             rep.error = f"{type(e).__name__}: {str(e)[:200]}"
             log.warning("guideline ingest failed for %s: %s", src["key"], rep.error)
@@ -103,5 +112,6 @@ async def ingest(force: bool = False, only: list[str] | None = None) -> IngestRe
 
 
 async def refresh_if_stale() -> IngestReport:
-    """Weekly hook (watchdog tick): re-ingests only sources older than the refresh window."""
-    return await ingest(force=False)
+    """Weekly hook (watchdog tick): re-ingests only sources older than the refresh window, within a credit cap."""
+    s = get_settings()
+    return await ingest(force=False, max_credits=s.guideline_refresh_max_credits)

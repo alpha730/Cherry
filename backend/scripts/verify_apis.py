@@ -4,7 +4,7 @@ and prints which fields actually exist in each response. Stores nothing; never u
 Usage (from backend/):
     .venv/Scripts/python.exe scripts/verify_apis.py --asin <ASIN> --query "<query>" --short-link <amzn.in URL>
 
-Scrapingdog credits used: 1 + 1 + 10 + 10 + 10 + 1 = 33.
+Scrapingdog credits used: up to 1 + 1 + 10 + 10 + 10 + 10 = 42; capped by --max-credits.
 """
 import argparse
 import asyncio
@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.core.config import get_settings  # noqa: E402
 from app.core.logging import setup_logging  # noqa: E402
 from app.core.redact import redact, redact_headers, strip_secret_params  # noqa: E402
+from app.scrapingdog.budget import CreditCap, CreditCapReached  # noqa: E402
 from app.scrapingdog.http import build_params, raw_get  # noqa: E402
 from app.scrapingdog.links import asin_from_html  # noqa: E402
 
@@ -34,6 +35,7 @@ SPEC_FIELDS = [
 ]
 
 RESULTS: list[tuple[str, bool, str]] = []
+CAP: CreditCap | None = None  # set from --max-credits; every Scrapingdog call reserves before it is sent
 MAX_DEPTH = 7
 SAMPLE_LEN = 90
 
@@ -105,9 +107,17 @@ def report_spec_fields(keys: set[str]) -> None:
 async def check_scrapingdog(http: httpx.AsyncClient, name: str, api: str, params: dict) -> Any:
     header(f"SCRAPINGDOG  {name}   api={api}")
     line(f"  params (secrets stripped): {strip_secret_params(build_params(api, params))}")
+    assert CAP is not None, "--max-credits is required for Scrapingdog checks"
+    try:
+        est = CAP.reserve(api, name)
+    except CreditCapReached as e:  # nothing was sent
+        line(f"  SKIPPED: {e}")
+        RESULTS.append((f"scrapingdog:{api}", False, "skipped: credit cap"))
+        return None
     t0 = time.perf_counter()
     try:
         resp = await raw_get(http, api, params)  # type: ignore[arg-type]
+        CAP.spend(name, est)  # raw_get stores nothing; book the worst-case estimate
     except Exception as e:  # report and continue with the next API
         line(f"  ERROR {type(e).__name__}: {e}")
         RESULTS.append((f"scrapingdog:{api}", False, f"{type(e).__name__}"))
@@ -426,6 +436,9 @@ async def main() -> int:
     ap.add_argument("--asin-from-search", action="store_true",
                     help="take --asin from the first organic result (sponsored=false, lowest organic_position) of the live Amazon Search")
     ap.add_argument("--apis", default="", help="comma-separated subset of Scrapingdog apis to call")
+    ap.add_argument("--max-credits", type=int, default=None,
+                    help="hard Scrapingdog credit cap (required for Scrapingdog checks): stops BEFORE a call that "
+                         "could exceed it; a scrape call is assumed to cost 10")
     ap.add_argument("--groq-models", default="", help="comma-separated Groq model ids for the strict-JSON test (default: GROQ_MODEL)")
     a = ap.parse_args()
     wanted = set(filter(None, a.apis.split(","))) or {
@@ -433,6 +446,10 @@ async def main() -> int:
     if not a.short_link:
         wanted.discard("scrape")  # short-link test skipped when no link is given
     if a.only in (None, "scrapingdog"):
+        if a.max_credits is None:
+            ap.error("--max-credits is required when Scrapingdog APIs are called")
+        global CAP
+        CAP = CreditCap(a.max_credits)
         if "amazon_product" in wanted and not a.asin and not a.asin_from_search:
             ap.error("--asin is required for amazon_product")
         if wanted & {"amazon_search", "google_shopping", "google_ai_mode", "chatgpt"} and not a.query:

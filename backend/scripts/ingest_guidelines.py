@@ -1,6 +1,6 @@
 """Ingest the Amazon guideline sources (config.guideline_sources) into public.guideline_chunks.
 
-    .venv/Scripts/python.exe scripts/ingest_guidelines.py [--force] [--only sell-list,aa-start]
+    .venv/Scripts/python.exe scripts/ingest_guidelines.py --max-credits 20 [--force] [--only sell-list,aa-start]
 
 Fetches ONLY through Scrapingdog. A source fresher than guideline_refresh_days is skipped; a cached Scrapingdog
 response inside that window is reused (0 credits). Prints the real credits used (Scrapingdog /account delta, free).
@@ -23,10 +23,12 @@ async def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--force", action="store_true", help="re-ingest even if fresh (still reuses a cached fetch < 7 days)")
     ap.add_argument("--only", default="", help="comma-separated source keys")
+    ap.add_argument("--max-credits", type=int, required=True,
+                    help="hard cap: stop BEFORE a fetch that could exceed it (10 assumed per scrape call)")
     a = ap.parse_args()
     sd = get_scrapingdog()
     before = (await sd.account()).get("requestUsed")
-    rep = await ingest(force=a.force, only=[x for x in a.only.split(",") if x] or None)
+    rep = await ingest(force=a.force, only=[x for x in a.only.split(",") if x] or None, max_credits=a.max_credits)
     after = (await sd.account()).get("requestUsed")
     for s in rep.sources:
         print(f"{s.key:10} {s.status:8} chunks={s.chunks:<3} cache={s.from_cache!s:5} fetched_at={s.fetched_at} "

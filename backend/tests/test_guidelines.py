@@ -2,12 +2,14 @@
 import logging
 
 import httpx
+import pytest
 
 from app.guidelines.chunk import TARGET_MAX, chunk_page, tokens
 from app.guidelines.retrieve import NOT_LOADED, build_query, retrieve
 from app.guidelines.rules import enforce, parse_rules, violations
 from app.pipeline.fixer import attach_citations
 from app.schemas.analysis import FixChange, RuleCitationLLM
+from app.scrapingdog.budget import CreditCap, CreditCapReached
 from app.scrapingdog.client import ScrapingdogClient
 from tests.conftest import MemorySDStore
 
@@ -158,16 +160,72 @@ async def test_fix_still_works_with_empty_guideline_table():
         assert all(c.rule_ids == [] and c.rule_note == "guidelines not loaded" for c in out) and dropped == ["IN-x-01"]
 
 
-async def test_js_rendered_scrape_is_logged_as_10_credits_plain_as_1():
+def _client(costs: list[int] | None):
+    """Mock Scrapingdog: /scrape returns HTML; /account reports requestUsed growing by the next cost (None = down)."""
+    used = {"n": 1000}
+    pending = list(costs or [])
+
     def handler(req):
+        if req.url.path.endswith("/account"):
+            if costs is None:
+                return httpx.Response(503, text="down")
+            return httpx.Response(200, json={"requestUsed": used["n"]})
+        used["n"] += pending.pop(0) if pending else 0
         return httpx.Response(200, text="<html><body><p>hello</p></body></html>")
 
     store = MemorySDStore()
 
     async def no_sleep(_):
         return None
-    c = ScrapingdogClient(store, http=httpx.AsyncClient(transport=httpx.MockTransport(handler)), sleep=no_sleep)
-    r_dyn = await c.call("scrape", {"url": "https://example.org/a", "dynamic": "true"}, use_cache=False)
+    return ScrapingdogClient(store, http=httpx.AsyncClient(transport=httpx.MockTransport(handler)), sleep=no_sleep), store
+
+
+async def test_scrape_cost_is_measured_from_account_usage():
+    c, store = _client([10, 1])  # an Amazon page (10, even with dynamic=false), then a PDF (1)
+    r1 = await c.call("scrape", {"url": "https://sell.amazon.in/x", "dynamic": "false"}, use_cache=False)
+    r2 = await c.call("scrape", {"url": "https://m.media-amazon.com/a.pdf"}, use_cache=False)
+    assert (r1.credits, r2.credits) == (10, 1)
+    assert [x.credits for x in store.calls] == [10, 1]  # the credit meter shows the real cost
+
+
+async def test_scrape_cost_falls_back_to_10_when_usage_check_fails():
+    c, store = _client(None)
     r_plain = await c.call("scrape", {"url": "https://example.org/b"}, use_cache=False)
-    assert (r_dyn.credits, r_plain.credits) == (10, 1)
-    assert [x.credits for x in store.calls] == [10, 1]
+    r_dyn = await c.call("scrape", {"url": "https://example.org/a", "dynamic": "true"}, use_cache=False)
+    assert (r_plain.credits, r_dyn.credits) == (10, 10)
+
+
+def test_credit_cap_stops_before_a_call_that_could_exceed_it():
+    cap = CreditCap(15)
+    assert cap.reserve("scrape", "a") == 10
+    cap.spend("a", 10)
+    with pytest.raises(CreditCapReached):
+        cap.reserve("scrape", "b")  # 10 + 10 > 15: refused before sending
+    assert CreditCap(1).reserve("amazon_product") == 1
+
+
+async def test_ingest_never_calls_scrapingdog_past_the_cap(monkeypatch):
+    import app.guidelines.ingest as ing
+
+    class Q:  # empty guideline table and empty api_cache: every source would need a fresh fetch
+        def __getattr__(self, _):
+            return lambda *a, **k: self
+
+        async def execute(self):
+            return type("R", (), {"data": []})()
+
+    class DB:
+        def table(self, _):
+            return Q()
+
+    async def fake_db():
+        return DB()
+
+    class NoCalls:
+        async def call(self, *a, **k):
+            raise AssertionError("Scrapingdog must not be called past the cap")
+
+    monkeypatch.setattr(ing, "get_service_client", fake_db)
+    monkeypatch.setattr(ing, "get_scrapingdog", lambda: NoCalls())
+    rep = await ing.ingest(force=True, max_credits=5)  # < 10: not even one scrape fits
+    assert rep.credits == 0 and rep.sources[0].status == "capped" and len(rep.sources) == 1

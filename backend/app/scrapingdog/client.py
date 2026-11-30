@@ -162,6 +162,9 @@ class ScrapingdogClient:
                 return SDResult(hit, True, 0, 0, call_id)
 
         attempts = (s.scrapingdog_max_retries if max_retries is None else max_retries) + 1
+        # Real cost of web-scraping calls: Scrapingdog's /account usage (free) before and after. Their cost depends
+        # on the site (plain Amazon pages cost 10, a PDF 1), so a fixed table would lie on the credit meter.
+        used_before = await self._used() if api == "scrape" else None
         last_err: ScrapingdogError | None = None
         t0 = time.perf_counter()
         for attempt in range(attempts):
@@ -202,6 +205,8 @@ class ScrapingdogClient:
                 last_err = ScrapingdogHTTPError(api, f"{type(e).__name__}")
             else:
                 credits = credits_for(api, public)
+                if used_before is not None and (used_after := await self._used()) is not None and used_after >= used_before:
+                    credits = used_after - used_before  # measured (other calls running at the same time would add in)
                 call_id = await self._log(CallRecord(api, public, key, False, credits, _ms(t0), status, None, audit_id, user_id))
                 try:
                     await self.store.cache_put(key, api, public, data)
@@ -224,6 +229,14 @@ class ScrapingdogClient:
             return await self.store.log_call(rec)
         except Exception:
             log.exception("api_calls insert failed")
+            return None
+
+    async def _used(self) -> int | None:
+        """requestUsed from /account (no credits), or None if unavailable."""
+        try:
+            v = (await self.account()).get("requestUsed")
+            return v if isinstance(v, int) else None
+        except Exception:
             return None
 
     # ------------------------------------------------------------ API methods

@@ -127,8 +127,10 @@ class Settings(BaseSettings):
             "google_shopping": 10,
             "google_ai_mode": 10,
             "chatgpt": 10,
-            "scrape": 1,  # plain fetch (dynamic=false)
-            "scrape_dynamic": 10,  # JS-rendered fetch (dynamic=true); measured on the account, 2026-12-01
+            # Scrape calls are measured (usage check before/after, ScrapingdogClient.call). These are only the
+            # fallbacks when the usage check fails: Amazon pages cost 10 even with dynamic=false (a PDF cost 1).
+            "scrape": 10,
+            "scrape_dynamic": 10,
         }
     )
 
@@ -141,6 +143,7 @@ class Settings(BaseSettings):
          "url": "https://www.aboutamazon.in/md/news/small-business/how-to-start-selling-on-amazon"},
     ])
     guideline_refresh_days: int = 7  # re-ingest a source at most once a week
+    guideline_refresh_max_credits: int = 20  # hard cap per weekly refresh (2 sources x 10)
     guideline_top_k: int = 5
 
     # --- frontend origins allowed by CORS (local dev + deployed URL) ---

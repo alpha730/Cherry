@@ -229,11 +229,19 @@ NO_WEAKNESS = "No clear listing weakness found; buyers chose competitors on bran
 VERDICT_SYSTEM = (
     "You explain why AI shopping agents did not pick the seller's Amazon.in product. Using ONLY the evidence "
     "table and the agents' own reasons, return the top 3 loss reasons (fewer if the evidence supports fewer). "
-    "Each reason: one plain sentence addressed to the seller as 'your product' (never 'our'); every number in it must be copied exactly from the "
-    "cited evidence rows (or be an agent count from them). agents_affected: persona ids from the data. "
-    "evidence_keys: keys of the evidence rows that prove it. fixable_by: listing, business or ads (use the row's "
-    "value). confidence: 0-1. Never invent specs, numbers or competitors."
+    "Each reason: one plain sentence addressed to the seller as 'your product' (never 'our'). Every phrase must "
+    "map to a cited evidence row: compare only the quantities in the rows you cite, and copy every number exactly "
+    "from those rows. State amounts as counts from the evidence (e.g. 'in 2 of 8 searches') and keep the row's own "
+    "unit words (searches, buyers, winners, products, reviews, images); never use vague "
+    "quantities such as all, always, every, most, many, never, none, usually, often, several, significantly or "
+    "much. agents_affected: persona ids from the data. evidence_keys: keys of the rows that prove it. "
+    "fixable_by: listing, business or ads (use the row's value). confidence: 0-1. Never invent specs, numbers "
+    "or competitors."
 )
+# quantities that sound measured but are not: rejected unless replaced by a computed count
+VAGUE_RX = re.compile(r"\b(all|always|every|everyone|everything|everywhere|most|mostly|majority|many|never|none|"
+                      r"nobody|nothing|usually|often|typically|generally|frequently|consistently|rarely|seldom|few|"
+                      r"several|numerous|widely|significantly|substantially|considerably|much|far|lots?)\b", re.I)
 NUM_RX = re.compile(r"(?<![\w.])[-+]?\d[\d,]*(?:\.\d+)?")
 
 
@@ -252,41 +260,69 @@ def faithful(reason_text: str, allowed: set[float]) -> list[float]:
     return [x for x in numbers_in(reason_text) if round(abs(x), 1) not in allowed]
 
 
+def reason_problem(text: str, cited: list[EvidenceRow], n_agents: int) -> str | None:
+    """Why a reason is not faithful (None = OK). Numbers must exist in the CITED rows (or be an agent count from
+    them / the number of agents); vague quantities are rejected outright."""
+    vague = sorted({m.group(0).lower() for m in VAGUE_RX.finditer(text)})
+    if vague:
+        return f"vague comparison {vague} instead of a computed count"
+    allowed = {round(abs(float(x)), 1) for r in cited for x in r.numbers} | {float(n_agents)}
+    allowed |= {float(len(r.agents)) for r in cited}
+    bad = faithful(text, allowed)
+    if bad:
+        return f"cites numbers not in the cited evidence rows: {bad}"
+    return None
+
+
 async def build_verdict(router: LLMRouter, rows: list[EvidenceRow], results: dict[str, AgentResult],
                         *, audit_id: str, user_id: str) -> Verdict:
     behind = [r for r in rows if r.seller_behind]
     if not behind:
         return Verdict(evidence_table=rows, summary=NO_WEAKNESS)
     keyed = {r.key: r for r in behind}  # the verdict may cite ONLY seller_behind rows
-    allowed = {round(abs(float(x)), 1) for r in behind for x in r.numbers} | {float(len(results))}
-    for r in behind:
-        allowed.add(float(len(r.agents)))
+    n = len(results)
     agent_view = [{"persona_id": pid, "pick_asin": r.pick_asin, "discovered": r.discovered, "deciding_factor": r.deciding_factor,
                    "reasons": r.per_candidate_reasons} for pid, r in sorted(results.items())]
     user = "\n".join([data_block("evidence_table", json.dumps([r.model_dump() for r in behind], ensure_ascii=False)),
                       data_block("agent_results", json.dumps(agent_view, ensure_ascii=False))])
+
+    def judge(reasons) -> tuple[list[Reason], list[DroppedReason]]:
+        kept, dropped = [], []
+        for vr in reasons:
+            keys = [k for k in vr.evidence_keys if k in keyed]
+            if not keys:
+                dropped.append(DroppedReason(reason=vr.reason, why="cites no evidence row where the seller is behind"))
+                continue
+            problem = reason_problem(vr.reason, [keyed[k] for k in keys], n)
+            if problem:
+                dropped.append(DroppedReason(reason=vr.reason, why=problem))
+                continue
+            kept.append(Reason(reason=vr.reason, agents_affected=[a for a in vr.agents_affected if a in results],
+                               evidence=[Evidence(label=keyed[k].signal, value=f"{keyed[k].seller_value} vs {keyed[k].competitor_value}",
+                                                  source=k) for k in keys],
+                               fixable_by=keyed[keys[0]].fixable_by if vr.fixable_by not in {keyed[k].fixable_by for k in keys}
+                               else vr.fixable_by,
+                               confidence=max(0.0, min(1.0, vr.confidence))))
+        return kept, dropped
+
     try:
         out, _ = await router.run_structured("verdict", VERDICT_SYSTEM, user, VerdictOutput, max_output_tokens=4000,
                                              temperature=0.2, audit_id=audit_id, user_id=user_id)
     except LLMAllFailed as e:
         return Verdict(evidence_table=rows, error=f"verdict model unavailable: {e}")
-    kept, dropped = [], []
-    for vr in out.reasons:
-        keys = [k for k in vr.evidence_keys if k in keyed]
-        if not keys:
-            dropped.append(DroppedReason(reason=vr.reason, why="cites no evidence row where the seller is behind"))
-            continue
-        bad = faithful(vr.reason, allowed)
-        if bad:
-            dropped.append(DroppedReason(reason=vr.reason, why=f"cites numbers not in the evidence: {bad}"))
-            continue
-        agents = [a for a in vr.agents_affected if a in results]
-        kept.append(Reason(reason=vr.reason, agents_affected=agents,
-                           evidence=[Evidence(label=keyed[k].signal, value=f"{keyed[k].seller_value} vs {keyed[k].competitor_value}",
-                                              source=k) for k in keys],
-                           fixable_by=keyed[keys[0]].fixable_by if vr.fixable_by not in {keyed[k].fixable_by for k in keys}
-                           else vr.fixable_by,
-                           confidence=max(0.0, min(1.0, vr.confidence))))
+    kept, dropped = judge(out.reasons)
+    if dropped and len(kept) < 3:  # one re-ask for the rejected reasons, with the exact problems
+        fix_user = user + "\n\nThese reasons were rejected; rewrite them so every phrase maps to a cited row and every " \
+            "amount is a count from the evidence (N of M):\n" + json.dumps([d.model_dump() for d in dropped], ensure_ascii=False)
+        try:
+            out2, _ = await router.run_structured("verdict", VERDICT_SYSTEM, fix_user, VerdictOutput, max_output_tokens=4000,
+                                                  temperature=0.2, audit_id=audit_id, user_id=user_id)
+            kept2, dropped2 = judge(out2.reasons)
+            seen = {k.reason for k in kept}
+            kept += [k for k in kept2 if k.reason not in seen]
+            dropped += dropped2
+        except LLMAllFailed:
+            pass
     return Verdict(evidence_table=rows, reasons=kept[:3], dropped_reasons=dropped,
                    summary=None if kept else NO_WEAKNESS)
 

@@ -21,7 +21,8 @@ from supabase import acreate_client  # noqa: E402
 
 from app.core.config import get_settings  # noqa: E402
 from app.core.supabase import get_service_client  # noqa: E402
-from app.pipeline.scoring import faithful  # noqa: E402
+from app.pipeline.scoring import faithful, reason_problem  # noqa: E402
+from app.schemas.analysis import EvidenceRow  # noqa: E402
 
 R: list[tuple[str, str, bool, str]] = []
 EVAL_EMAIL = "cherry-eval@example.com"
@@ -100,7 +101,9 @@ async def one(h, db, token, link, frontend):
     v = res.get("verdict") or {}
     allowed = {round(abs(float(x)), 1) for r in v.get("evidence_table", []) for x in r["numbers"]}
     allowed |= {float(len(r["agents"])) for r in v.get("evidence_table", [])} | {float(s.get("n_agents", 0))}
-    bad = [(x["reason"], faithful(x["reason"], allowed)) for x in v.get("reasons", [])]
+    rows_by = {r["key"]: EvidenceRow.model_validate(r) for r in v.get("evidence_table", [])}
+    bad = [(x["reason"], reason_problem(x["reason"], [rows_by[e["source"]] for e in x["evidence"]], s.get("n_agents", 0)))
+           for x in v.get("reasons", [])]
     bad = [b for b in bad if b[1]]
     REASONS[tag] = [x["reason"] for x in v.get("reasons", [])] or [v.get("summary") or "(no reasons)"]
     behind = [r["key"] for r in v.get("evidence_table", []) if r.get("seller_behind")]

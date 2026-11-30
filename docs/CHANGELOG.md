@@ -2,6 +2,12 @@
 
 Schema, contract and architecture changes. Newest first.
 
+## 2026-11-30 — Verdict: every phrase must be measured
+- **Vague quantities rejected**: a verdict reason containing all / always / every / most / many / never / none / usually / often / several / significantly / much (and similar) is dropped with the reason "vague comparison … instead of a computed count". Amounts must be stated as counts from the evidence ("in 2 of 8 searches"), using the row's own unit words.
+- **Numbers must exist in the CITED rows** (or be an agent count from them / the number of agents) — previously any seller_behind row.
+- Rejected reasons get **one re-ask** with the exact problems; still-failing ones stay in `dropped_reasons`.
+- `scripts/rebuild_verdict.py` recomputes stored verdicts from stored evidence (no Scrapingdog calls).
+
 ## 2026-11-30 — Phase 3 (fix + proof)
 - **Fixer** (route `fixer`): title, 5 bullets, attributes only for specs ≥2 winners state and the seller lacks (value must literally occur in the claimed source, else a question), search terms from lost train queries. Winners' titles/bullets are reference only.
 - **Claim verifier** (route `claim_verifier`, Groq — different provider from the fixer): atomic claims → source + quote. A claim is supported only if ONE field of the seller's own data (title, a bullet, a spec line, a description/USP sentence) — or the verifier's quote, if it really occurs in the source — covers ≥80% of its content words and every number (`claim_min_coverage`). Unsupported → one fixer re-ask without them → re-verify → still unsupported: cut from the title / whole bullet dropped (no half sentences). All logged in `removed_claims`.

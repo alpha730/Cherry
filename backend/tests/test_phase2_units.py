@@ -97,3 +97,18 @@ def test_seller_behind_thresholds_and_no_weakness_verdict():
     rows[2].numbers[0] = 499
     mark_seller_behind(rows, seller=snap(), results={}, products={}, comp=[])
     assert [r.seller_behind for r in rows] == [True, True, True]
+
+
+
+def test_vague_quantities_and_uncited_numbers_are_rejected():
+    from app.pipeline.scoring import reason_problem
+    from app.schemas.analysis import EvidenceRow
+    disc = EvidenceRow(key="discovery", signal="Found", seller_value="2 of 8 searches", competitor_value="",
+                       numbers=[2, 8, 1, 4], agents=["p2", "p3", "p5", "p6", "p7", "p8"], fixable_by="listing")
+    bad = "Your product was only found in 2 of 8 searches while winning products appeared across all searches."
+    assert "vague" in reason_problem(bad, [disc], 8)
+    assert reason_problem("Your product was found in 2 of 8 buyer searches, at organic positions 1 and 4.", [disc], 8) is None
+    assert reason_problem("Your product was missed by 6 of 8 buyers.", [disc], 8) is None  # agent count of the row
+    assert "not in the cited" in reason_problem("Your product costs 2199 and was found in 2 of 8 searches.", [disc], 8)
+    for w in ("most", "many", "always", "significantly", "never"):
+        assert reason_problem(f"Your product is {w} behind in 2 of 8 searches.", [disc], 8)

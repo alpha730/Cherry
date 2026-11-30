@@ -127,7 +127,7 @@ cp .env.example .env            # then fill in the values
 # 3. backend
 cd backend
 python -m venv .venv
-.venv/Scripts/pip install -r requirements.txt        # (macOS/Linux: .venv/bin/pip)
+.venv/Scripts/pip install -r requirements-dev.txt    # (macOS/Linux: .venv/bin/pip); production uses requirements.txt
 .venv/Scripts/python -m pytest -q
 .venv/Scripts/python -m uvicorn app.main:app --port 8000 --reload   # development only
 # for demos use scripts/serve.ps1 (Windows) or scripts/serve.sh: NO --reload, one worker
@@ -147,7 +147,7 @@ Useful scripts (all in `backend/scripts/`): `verify_apis.py` (confirms real API 
 
 ## Deploy
 
-Backend on Railway (or Render), frontend on Vercel, Supabase as is: step by step in [docs/DEPLOY.md](docs/DEPLOY.md).
+Backend on Render (free), frontend on Vercel (free), daily watchdog via a GitHub Actions cron, Supabase as is: step by step in [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## How AI coding tools were used
 

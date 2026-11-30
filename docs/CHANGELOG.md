@@ -4,6 +4,7 @@ Schema, contract and architecture changes. Newest first.
 
 ## 2026-11-30 — Phase 5 start
 - Landing page v1 saved on branch landing-v1, not merged.
+- Deploy: backend on Render free (`render.yaml`), frontend on Vercel. Daily watchdog triggered by a GitHub Actions cron calling `POST /internal/watchdog` (header `X-Watchdog-Token`); every due job is claimed with one conditional DB update, so the cron and APScheduler never double-run.
 - Interrupted audits: recovered as failed with partial results; "Run again" reuses personas and the 24 h cache.
 
 ## 2026-11-30 — Verdict: every phrase must be measured

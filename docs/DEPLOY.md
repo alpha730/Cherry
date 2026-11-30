@@ -1,63 +1,95 @@
-# Deploying Cherry
+# Deploying Cherry (free tiers only, no card)
 
-Two services plus the existing Supabase project:
-
-| Piece | Where | Notes |
+| Piece | Where | Plan |
 |---|---|---|
-| Backend (FastAPI, scheduler) | **Railway** (recommended) or Render | One instance, one worker, no `--reload` |
-| Frontend (Next.js) | **Vercel** | Root directory `frontend/` |
-| Database + auth | Supabase (already set up) | Migrations 0001–0003 already run |
+| Backend (FastAPI) | **Render** web service, from `render.yaml` | Free |
+| Frontend (Next.js) | **Vercel**, root directory `frontend/` | Hobby (free) |
+| Database + auth | Supabase (already set up; migrations 0001–0003 run) | Free |
+| Daily watchdog trigger | **GitHub Actions** cron, `.github/workflows/watchdog.yml` | Free |
 
-## Railway or Render: which one
+**Why a GitHub cron:** Render's free instance sleeps after about 15 minutes without traffic, so the in-process
+scheduler (APScheduler) cannot be relied on in production. Every day at 09:00 IST the GitHub workflow wakes the
+backend, calls `POST /internal/watchdog` with a secret header, then polls until the run finishes; the polling also
+keeps the instance awake meanwhile. APScheduler still runs locally and whenever the instance is awake. Each due job is
+claimed with one conditional database update before it runs, so the cron and the scheduler never run the same job twice.
 
-| | Railway | Render (free web service) |
-|---|---|---|
-| Cost | Trial credit, then Hobby plan ($5/month) | Free |
-| Always on | Yes | Sleeps after 15 min without traffic; ~1 min cold start |
-| Watchdog scheduler | Runs on time | Only runs while the service is awake, so daily checks can be missed |
-| Live audits | Fine | Fine once awake (the SSE stream keeps it awake during an audit) |
+## 1. Backend on Render
 
-**Recommendation: Railway**, because the watchdog scheduler needs an always-on process and a cold start in front
-of judges is risky. Render free works for the demo itself if the instance is opened a minute before presenting.
+1. Sign up at render.com with GitHub (free; no card needed for free web services).
+2. **New → Blueprint** → pick the repo `alpha730/Cherry-`. Render reads `render.yaml` and proposes one free web
+   service, `cherry-backend` (root `backend/`, build `pip install -r requirements.txt`, start `sh scripts/serve.sh`:
+   no `--reload`, one worker).
+3. Render then asks for every variable marked `sync: false`. Copy values from your local `.env`:
 
-## Backend (Railway)
+   | Variable | Value |
+   |---|---|
+   | `SCRAPINGDOG_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | from `.env` |
+   | `GROQ_LIMITS`, `GEMINI_LIMITS`, `OPENROUTER_LIMITS` | from `.env` (JSON, paste as is) |
+   | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY` | from `.env` |
+   | `RESEND_API_KEY` | from `.env` |
+   | `REAL_AI_QUERIES`, `SCRAPINGDOG_CONCURRENCY`, `SCRAPINGDOG_TIMEOUT_S`, `API_CACHE_TTL_HOURS`, `LLM_TIMEOUT_S` | from `.env` |
+   | `WATCHDOG_TOKEN` | a new long random string, e.g. `python -c "import secrets; print(secrets.token_urlsafe(32))"`; the same value goes into GitHub (step 4) |
+   | `CORS_ORIGINS` | `["https://<your-app>.vercel.app"]`, set after step 2 gives you the Vercel URL |
 
-1. New project → Deploy from GitHub repo `alpha730/Cherry-` → set **Root Directory** to `backend`.
-2. Railway detects Python from `requirements.txt` and `.python-version` (3.14) and starts it from `Procfile`:
-   `python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1` (one worker, so jobs never run twice).
-3. Variables (copy values from the local `.env`; key names are in `.env.example`):
-   `SCRAPINGDOG_API_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `GROQ_LIMITS`, `GEMINI_LIMITS`,
-   `OPENROUTER_LIMITS`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, `RESEND_API_KEY`,
-   `REAL_AI_QUERIES`, `SCRAPINGDOG_CONCURRENCY`, `SCRAPINGDOG_TIMEOUT_S`, `API_CACHE_TTL_HOURS`, `LLM_TIMEOUT_S`,
-   `DEV_MODE=false` (production uses the full Flash models), and
-   `CORS_ORIGINS=["https://<your-app>.vercel.app"]` (only the Vercel domain).
-4. Generate a public domain (Settings → Networking) and check `https://<backend>/health`.
+   Already set by `render.yaml`: `HOST=0.0.0.0`, `PYTHON_VERSION=3.14.4`, **`DEV_MODE=true`**. Keep `DEV_MODE=true`
+   for the hackathon (it keeps the tiny-quota premium Flash models out of every route); switch it to `false` after the
+   hackathon to use the full Flash models for personas, verdict and fixer.
+4. Deploy. Check `https://cherry-backend.onrender.com/health` (your URL may differ) returns OK. The first request
+   after sleeping takes about a minute.
 
-Render instead: New → Web Service → same repo, Root Directory `backend`, Build `pip install -r requirements.txt`,
-Start = the `Procfile` command, same variables, plus `PYTHON_VERSION=3.14` if the `.python-version` file is not picked up.
+## 2. Frontend on Vercel
 
-## Frontend (Vercel)
+1. Sign up at vercel.com with GitHub (Hobby plan, free).
+2. **Add New → Project** → import `alpha730/Cherry-` → **Root Directory** `frontend` (framework Next.js is detected).
+3. Environment variables (Production and Preview):
 
-1. Import the GitHub repo → **Root Directory** `frontend` → framework Next.js (auto-detected).
-2. Environment variables (Production): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
-   `NEXT_PUBLIC_BACKEND_URL=https://<backend domain>`. Nothing else: `next.config.ts` only passes `NEXT_PUBLIC_*`
-   keys, and backend secrets must never be added to Vercel.
-3. Deploy, then put the final Vercel URL into the backend's `CORS_ORIGINS` and redeploy the backend.
+   | Variable | Value |
+   |---|---|
+   | `NEXT_PUBLIC_SUPABASE_URL` | from `.env` |
+   | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | from `.env` |
+   | `NEXT_PUBLIC_BACKEND_URL` | the Render URL, e.g. `https://cherry-backend.onrender.com` |
 
-## Supabase settings
+   Nothing else: `next.config.ts` only passes `NEXT_PUBLIC_*` keys to the browser, and backend secrets must never be
+   added to Vercel.
+4. Deploy and note the URL (e.g. `https://cherry-xyz.vercel.app`). Put it into Render's `CORS_ORIGINS` as a JSON
+   list and let Render redeploy.
 
-1. Authentication → URL Configuration: **Site URL** = the Vercel URL; add `https://<your-app>.vercel.app/**` to
-   Redirect URLs (keep `http://localhost:3000/**` for local work).
-2. Google sign-in (optional; untested so far): Authentication → Providers → Google needs a Google Cloud OAuth
-   client (ID + secret) with the Supabase callback URL as an authorised redirect URI.
-3. Check the project is not paused (free projects pause after a week without activity) and that RLS is on for all
+## 3. Supabase URL settings
+
+1. Supabase dashboard → Authentication → **URL Configuration**:
+   - **Site URL**: the Vercel URL.
+   - **Redirect URLs**: add `https://<your-app>.vercel.app/**`; keep `http://localhost:3000/**` for local work.
+2. Google sign-in (optional, untested so far): Authentication → Providers → Google needs a Google Cloud OAuth
+   client ID and secret, with Supabase's callback URL as an authorised redirect URI.
+3. Free projects pause after about a week without activity: open the dashboard before the demo. RLS is on for all
    tables (`0002_security.sql`).
 
-## Final checks before the demo
+## 4. GitHub Actions secrets (daily watchdog)
 
-- [ ] `https://<backend>/health` returns OK; the backend log shows the scheduler started once.
-- [ ] Sign up, add a product and run one audit from an incognito window on the Vercel URL.
-- [ ] Browser devtools: no request goes to the backend from any origin other than the Vercel domain (CORS).
+Repo `alpha730/Cherry-` → Settings → Secrets and variables → Actions → **New repository secret**:
+
+| Secret | Value |
+|---|---|
+| `BACKEND_URL` | the Render URL, no trailing slash, e.g. `https://cherry-backend.onrender.com` |
+| `WATCHDOG_TOKEN` | exactly the same string as Render's `WATCHDOG_TOKEN` |
+
+Test it once: Actions → **watchdog** → **Run workflow**. The log shows the backend waking, `HTTP 202`, then the
+status every minute until `"running":false` with the runs listed. Scheduled runs happen daily at 03:30 UTC (09:00 IST).
+GitHub may delay scheduled runs by some minutes and pauses them in repos with no activity for 60 days.
+
+## 5. Final checks before the demo
+
+- [ ] `/health` on the Render URL returns OK.
+- [ ] From an incognito window on the Vercel URL: sign up, add a product, run one audit to the end.
+- [ ] A request from any other origin is refused by CORS (only the Vercel domain is allowed).
+- [ ] The watchdog workflow ran once manually and finished green.
 - [ ] `backend/tests/test_no_direct_http.py` passes (no web requests outside `app/scrapingdog/`).
-- [ ] Demo account created for judges.
+- [ ] A demo account exists for judges.
+- [ ] Open the Render URL a minute before presenting so the instance is awake.
 - [ ] The last successful audit is kept as the recorded fallback (label it with its timestamp; never present it as live).
+
+## Local runs
+
+`backend/scripts/serve.ps1` (Windows) or `backend/scripts/serve.sh`: no `--reload`, one worker, APScheduler checks
+due watchdog jobs every 15 minutes. Use `--reload` only while developing, never during a demo: a reload stops every
+running audit (they come back as failed with partial results and a **Run again** button).

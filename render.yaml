@@ -1,0 +1,57 @@
+# Render Blueprint: Cherry backend on the FREE plan (no card). The frontend is on Vercel.
+# Free instances sleep after ~15 min without traffic, so the daily watchdog is triggered by
+# .github/workflows/watchdog.yml (POST /internal/watchdog); APScheduler still runs while awake and
+# both share an atomic DB claim per job, so nothing runs twice.
+services:
+  - type: web
+    name: cherry-backend
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: sh scripts/serve.sh   # no --reload, one worker
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: PYTHON_VERSION
+        value: "3.14.4"
+      - key: DEV_MODE
+        value: "true"            # keep true for the hackathon; set false afterwards (premium Flash models)
+      - key: CORS_ORIGINS
+        sync: false              # ["https://<your-app>.vercel.app"]
+      - key: SCRAPINGDOG_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: GROQ_LIMITS
+        sync: false
+      - key: GEMINI_LIMITS
+        sync: false
+      - key: OPENROUTER_LIMITS
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: WATCHDOG_TOKEN
+        sync: false              # same value as the GitHub Actions secret WATCHDOG_TOKEN
+      - key: REAL_AI_QUERIES
+        sync: false
+      - key: SCRAPINGDOG_CONCURRENCY
+        sync: false
+      - key: SCRAPINGDOG_TIMEOUT_S
+        sync: false
+      - key: API_CACHE_TTL_HOURS
+        sync: false
+      - key: LLM_TIMEOUT_S
+        sync: false

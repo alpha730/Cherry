@@ -168,6 +168,8 @@ class Settings(BaseSettings):
     alert_score_points: float = 10.0  # alert when the Cherry Score moves by at least this much
     resend_base_url: str = "https://api.resend.com"
     resend_from: str = "Cherry <onboarding@resend.dev>"
+    # Shared secret for POST /internal/watchdog (GitHub Actions cron). Empty = endpoint disabled.
+    watchdog_token: str = ""
 
     # --- Cherry Score weights (context section 9) ---
     weight_discovery: float = 0.15
@@ -184,6 +186,7 @@ class Settings(BaseSettings):
             self.openrouter_api_key,
             self.supabase_service_role_key,
             self.resend_api_key,
+            self.watchdog_token,
         ]
         return [v for v in vals if v]
 

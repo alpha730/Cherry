@@ -1,0 +1,51 @@
+# Daily watchdog trigger. Render's free backend sleeps when idle, so this cron wakes it and starts one
+# watchdog tick, then polls until the tick finishes (polling keeps the instance awake meanwhile).
+# Repo secrets: BACKEND_URL (e.g. https://cherry-backend.onrender.com) and WATCHDOG_TOKEN.
+name: watchdog
+
+on:
+  schedule:
+    - cron: "30 3 * * *"   # 03:30 UTC = 09:00 IST, daily
+  workflow_dispatch: {}
+
+concurrency:
+  group: watchdog
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Wake the backend
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsS --max-time 30 "$BACKEND_URL/health" > /dev/null; then echo "backend up"; exit 0; fi
+            echo "waiting for backend ($i)"; sleep 10
+          done
+          echo "backend did not wake up"; exit 1
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+
+      - name: Start watchdog tick
+        run: |
+          code=$(curl -sS -o resp.json -w '%{http_code}' -X POST --max-time 60 \
+            -H "X-Watchdog-Token: $WATCHDOG_TOKEN" "$BACKEND_URL/internal/watchdog")
+          cat resp.json; echo
+          [ "$code" = "202" ] || { echo "HTTP $code"; exit 1; }
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          WATCHDOG_TOKEN: ${{ secrets.WATCHDOG_TOKEN }}
+
+      - name: Wait until the tick finishes
+        run: |
+          for i in $(seq 1 55); do
+            sleep 60
+            body=$(curl -fsS --max-time 30 -H "X-Watchdog-Token: $WATCHDOG_TOKEN" "$BACKEND_URL/internal/watchdog") || continue
+            echo "$body"
+            echo "$body" | grep -q '"running":false' && exit 0
+          done
+          echo "tick still running after 55 min"; exit 1
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          WATCHDOG_TOKEN: ${{ secrets.WATCHDOG_TOKEN }}

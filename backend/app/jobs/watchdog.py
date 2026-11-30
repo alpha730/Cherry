@@ -189,23 +189,62 @@ async def run_weekly(tracked_id: str) -> dict:
     return {"status": "done", "audit_id": a["id"]}
 
 
-async def tick() -> None:
-    """Scheduler tick: run due daily checks and weekly audits."""
+def _ts(t: datetime) -> str:
+    return t.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+async def _claim_daily(db, job: dict, now: datetime) -> bool:
+    """Atomic claim (one conditional UPDATE): only one runner (local APScheduler or the GitHub Actions cron)
+    gets a due daily job; the others see 0 updated rows and skip it."""
+    s = get_settings()
+    nxt = now + timedelta(hours=s.watchdog_daily_interval_h)
+    rows = (await db.table("watch_jobs").update({"next_run_at": nxt.isoformat()}).eq("id", job["id"])
+            .or_(f"next_run_at.is.null,next_run_at.lte.{_ts(now)}").execute()).data
+    return bool(rows)
+
+
+async def _claim_weekly(db, job: dict, now: datetime) -> bool:
+    s = get_settings()
+    cutoff = now - timedelta(days=s.watchdog_weekly_interval_d)
+    rows = (await db.table("watch_jobs").update({"last_weekly_at": now.isoformat()}).eq("id", job["id"])
+            .or_(f"last_weekly_at.is.null,last_weekly_at.lte.{_ts(cutoff)}").execute()).data
+    return bool(rows)
+
+
+TICK_STATE: dict = {"running": False, "started_at": None, "finished_at": None, "source": None, "results": []}
+
+
+async def tick(source: str = "scheduler") -> list[dict]:
+    """Run due daily checks and weekly audits. Safe to call from several runners at once: every job is claimed
+    atomically in the DB before it runs."""
     s = get_settings()
     db = await get_service_client()
     now = datetime.now(UTC)
-    jobs = (await db.table("watch_jobs").select("*").eq("enabled", True).execute()).data
-    for j in jobs:
-        try:
-            if j.get("cadence") in ("daily", "both") and (not j.get("next_run_at") or datetime.fromisoformat(j["next_run_at"]) <= now):
-                await run_daily(j["tracked_product_id"])
-            if j.get("cadence") in ("weekly", "both") and (
-                    not j.get("last_weekly_at") or datetime.fromisoformat(j["last_weekly_at"]) <= now - timedelta(days=s.watchdog_weekly_interval_d)):
-                await run_weekly(j["tracked_product_id"])
-        except WatchdogSkipped as e:
-            await db.table("watch_jobs").update({"last_status": f"skipped: {e}"}).eq("id", j["id"]).execute()
-        except Exception:
-            log.exception("watchdog tick failed for %s", j["tracked_product_id"])
+    TICK_STATE.update(running=True, started_at=now.isoformat(), finished_at=None, source=source, results=[])
+    results = TICK_STATE["results"]
+    try:
+        jobs = (await db.table("watch_jobs").select("*").eq("enabled", True).execute()).data
+        for j in jobs:
+            tid = j["tracked_product_id"]
+            try:
+                if j.get("cadence") in ("daily", "both") and await _claim_daily(db, j, now):
+                    out = await run_daily(tid)
+                    if out.get("status") == "failed":  # retry in an hour instead of waiting a day
+                        await db.table("watch_jobs").update({"next_run_at": (datetime.now(UTC) + timedelta(hours=1)).isoformat()}).eq("id", j["id"]).execute()
+                    results.append({"tracked_product_id": tid, "kind": "daily", **{k: v for k, v in out.items() if k != "alerts"}})
+                if j.get("cadence") in ("weekly", "both") and await _claim_weekly(db, j, now):
+                    out = await run_weekly(tid)
+                    results.append({"tracked_product_id": tid, "kind": "weekly", **out})
+            except WatchdogSkipped as e:
+                await db.table("watch_jobs").update({"last_status": f"skipped: {e}"}).eq("id", j["id"]).execute()
+                results.append({"tracked_product_id": tid, "status": "skipped", "reason": str(e)})
+            except Exception as e:
+                log.exception("watchdog tick failed for %s", tid)
+                results.append({"tracked_product_id": tid, "status": "failed", "error": f"{type(e).__name__}"})
+    finally:
+        TICK_STATE.update(running=False, finished_at=datetime.now(UTC).isoformat())
+    log.info("watchdog tick (%s): %d run(s)", source, len(results))
+    return results
 
 
 _scheduler: AsyncIOScheduler | None = None

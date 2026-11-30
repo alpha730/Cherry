@@ -7,6 +7,3 @@ supabase>=2.9
 langgraph>=0.2
 apscheduler>=3.10,<4
 python-dotenv>=1.0
-pytest>=8.3
-pytest-asyncio>=0.24
-playwright>=1.49  # dev: Phase 4 screen checks (headless Edge)

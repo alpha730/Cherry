@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, CircleSlash, Info, XCircle } from "lucide-react";
 import { AuditTabs } from "@/components/audit-tabs";
 import { ProductCard } from "@/components/product-card";
+import { RunAgain } from "@/components/run-again";
 import { T, TrailProvider } from "@/components/trail";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
@@ -40,19 +41,28 @@ export default function ResultsPage() {
   if (r.audit.status === "running") return <><AuditTabs id={id} /><p className="text-sm text-ink-2">The audit is still running. Results appear when all agents finish.</p></>;
   if (!r.score) {
     return (<><AuditTabs id={id} />
-      <p role="alert" className="rounded-lg border border-primary/20 bg-accent p-3 text-sm text-accent-foreground">
-        No score for this audit{r.audit.error ? `: ${r.audit.error}` : " (it finished before scoring was added, or every agent failed)."}
-      </p></>);
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/20 bg-accent p-3 text-sm text-accent-foreground">
+        <span className="min-w-0 flex-1">No score for this audit{r.audit.error ? `: ${r.audit.error}` : " (it finished before scoring was added, or every agent failed)."}</span>
+        {r.audit.status === "failed" && <RunAgain auditId={id} />}
+      </div></>);
   }
   const s = r.score;
   const seller = r.snapshot!;
   const rows = Object.fromEntries((r.verdict?.evidence_table ?? []).map((e) => [e.key, e])) as Record<string, EvidenceRow>;
   const chatgpt = r.engines.find((e) => e.engine === "chatgpt");
   const failedAgents = r.runs.filter((x) => x.status === "failed");
+  const partial = r.audit.status === "failed";
+  const totalAgents = r.personas.length || r.runs.length;
 
   return (
     <TrailProvider auditId={id}>
       <AuditTabs id={id} />
+      {partial && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-bg p-3 text-sm text-warning">
+          <span className="min-w-0 flex-1"><b>Partial: {s.n_agents} of {totalAgents} agents.</b> This audit stopped early; the score and reasons use only the agents that finished.</span>
+          <RunAgain auditId={id} />
+        </div>
+      )}
       <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
         <section className="rounded-xl border border-border bg-card p-6 text-center">
           <p className="text-sm text-ink-2">Cherry Score</p>

@@ -44,6 +44,39 @@ async def create_audit(body: AuditCreate, user: CurrentUser = Depends(current_us
     return _audit_out(row | {"tracked_products": {"asin": tp[0]["asin"]}})
 
 
+@router.post("/{audit_id}/rerun", response_model=AuditOut)
+async def rerun_audit(audit_id: str, user: CurrentUser = Depends(current_user)) -> AuditOut:
+    """Run a failed audit again for the same product. It reuses the failed audit's personas, so the same searches
+    hit the 24 h Scrapingdog cache: calls already made cost no new credits."""
+    db = await get_service_client()
+    old = (await db.table("audits").select("*, tracked_products(*)").eq("id", audit_id).eq("user_id", user.id).execute()).data
+    if not old:
+        raise HTTPException(404, "Audit not found")
+    old = old[0]
+    from app.pipeline.recover import is_orphaned, recover_audit
+    if is_orphaned(old):
+        await recover_audit(audit_id)
+        old["status"] = "failed"
+    if old["status"] != "failed":
+        raise HTTPException(409, "Only a failed audit can be run again")
+    tp = old.get("tracked_products")
+    if not tp:
+        raise HTTPException(404, "The product of this audit is no longer tracked")
+    from app.pipeline.usage import enforce_audit_limit
+    await enforce_audit_limit(db, user.id, user.email)
+    running = (await db.table("audits").select("id").eq("tracked_product_id", tp["id"]).eq("status", "running").execute()).data
+    if any(r["id"] in events.CHANNELS and not events.CHANNELS[r["id"]].done for r in running):
+        raise HTTPException(409, "An audit for this product is already running")
+    has_personas = (await db.table("personas").select("persona_id").eq("audit_id", audit_id).limit(1).execute()).data
+    row = (await db.table("audits").insert({"user_id": user.id, "tracked_product_id": tp["id"],
+                                            "status": "running"}).execute()).data[0]
+    events.channel(row["id"])
+    start_audit(row["id"], user.id, tp, frozen_personas_from=audit_id if has_personas else None,
+                persona_note="Running the failed audit again with the same buyer personas; searches already made "
+                             "come from the 24 h cache (no new credits)")
+    return _audit_out(row | {"tracked_products": {"asin": tp["asin"]}})
+
+
 @router.get("", response_model=list[AuditOut])
 async def list_audits(user: CurrentUser = Depends(current_user)) -> list[AuditOut]:
     db = await get_service_client()
@@ -100,8 +133,11 @@ async def stream_audit(audit_id: str, user: CurrentUser = Depends(current_user_s
         yield "retry: 3000\n\n"
         yield events.Event(1, "snapshot", detail.model_dump(mode="json")).sse()
         if detail.audit.status == "running":
-            # the process that ran it is gone: report honestly instead of waiting forever
-            yield events.Event(2, "audit_failed", {"error": "This audit stopped when the server restarted. Run it again."}).sse()
+            # the process that ran it is gone: report honestly, and score the finished agents in the background
+            from app.pipeline.recover import recover_later
+            recover_later(audit_id)
+            yield events.Event(2, "audit_failed", {"error": "This audit stopped when the server restarted. "
+                                                            "Finished agents are being scored; you can also run it again."}).sse()
         else:
             name = "audit_done" if detail.audit.status == "done" else "audit_failed"
             yield events.Event(2, name, {"credits_used": detail.audit.credits_used, "error": detail.audit.error}).sse()

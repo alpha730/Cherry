@@ -153,3 +153,15 @@ def test_contact_and_importer_keys_are_not_specs():
     from app.pipeline.scoring import is_spec_key
     assert not is_spec_key("Importer Contact Information") and not is_spec_key("Packer Contact Information")
     assert is_spec_key("Recommended Uses For Product") and is_spec_key("Wattage")
+
+
+def test_orphaned_audit_detection():
+    from app.pipeline import events
+    from app.pipeline.recover import is_orphaned
+    assert is_orphaned({"id": "x-orphan", "status": "running"})
+    events.channel("x-live")
+    try:
+        assert not is_orphaned({"id": "x-live", "status": "running"})
+        assert not is_orphaned({"id": "x-orphan", "status": "done"})
+    finally:
+        events.CHANNELS.pop("x-live", None)

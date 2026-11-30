@@ -135,7 +135,7 @@ async def api_checks(backend: str, asin: str) -> None:
         H2 = {"Authorization": f"Bearer {tok}"}
         try:
             p2 = (await h.post("/products", headers=H2, json={"link": f"https://www.amazon.in/dp/{asin}"})).json()
-            await db.table("audits").insert([{"user_id": uid, "tracked_product_id": p2["id"], "status": "failed",
+            await db.table("audits").insert([{"user_id": uid, "tracked_product_id": p2["id"], "status": "done",
                                               "kind": "manual", "error": "e2e-test usage-limit fixture"}
                                              for _ in range(s.free_audits_per_month)]).execute()
             u = (await h.get("/usage", headers=H2)).json()

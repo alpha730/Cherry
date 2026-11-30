@@ -26,8 +26,11 @@ log = logging.getLogger(__name__)
 _TASKS: set[asyncio.Task] = set()
 
 
-def start_audit(audit_id: str, user_id: str, tracked: dict) -> None:
-    task = asyncio.get_running_loop().create_task(AuditRun(audit_id, user_id, tracked).run())
+def start_audit(audit_id: str, user_id: str, tracked: dict, frozen_personas_from: str | None = None,
+                persona_note: str | None = None) -> None:
+    run = AuditRun(audit_id, user_id, tracked, frozen_personas_from=frozen_personas_from)
+    run.persona_note = persona_note
+    task = asyncio.get_running_loop().create_task(run.run())
     _TASKS.add(task)
     task.add_done_callback(_TASKS.discard)
 
@@ -42,6 +45,7 @@ class AuditRun:
         self.credits = 0
         self.t0 = time.perf_counter()
         self.market: asyncio.Future | None = None
+        self.persona_note: str | None = None
         self.sd.credit_listeners[audit_id] = self._on_credits
 
     def _on_credits(self, credits: int) -> None:
@@ -137,7 +141,8 @@ class AuditRun:
             from app.schemas.agent import Persona
             prows = (await db.table("personas").select("data").eq("audit_id", self.frozen_personas_from).execute()).data
             personas = sorted([Persona.model_validate(p["data"]) for p in prows], key=lambda p: p.persona_id)
-            await self.audit_step(f"Using the same {len(personas)} buyer personas as the previous full audit")
+            if personas:
+                await self.audit_step(self.persona_note or f"Using the same {len(personas)} buyer personas as the previous full audit")
         else:
             personas = None
         if not personas:
@@ -183,7 +188,8 @@ class AuditRun:
         status = "done" if done else "failed"
         try:
             from app.pipeline.usage import record_usage
-            await record_usage(db, self.user_id, audits=1 if not self.frozen_personas_from else 0, credits=self.credits)
+            await record_usage(db, self.user_id, audits=1 if (not self.frozen_personas_from or self.persona_note) else 0,
+                               credits=self.credits)
         except Exception:
             log.exception("usage update failed")
         await db.table("audits").update({

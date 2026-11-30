@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Coins, Loader2, WifiOff } from "lucide-react";
 import { AgentCard } from "@/components/agent-card";
 import { ProductCard } from "@/components/product-card";
+import { RunAgain } from "@/components/run-again";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuditStream } from "@/lib/use-audit-stream";
@@ -28,10 +29,11 @@ export default function LiveAuditPage() {
   const total = s.order.length;
   const finished = s.order.filter((k) => s.agents[k].result || s.agents[k].error).length;
   const failed = s.order.filter((k) => s.agents[k].error).length;
+  const agentsDone = s.order.filter((k) => s.agents[k].result).length;
 
   return (
     <div className="space-y-6">
-      <AuditTabs id={id} ready={s.status === "done"} />
+      <AuditTabs id={id} ready={s.status === "done" || (s.status === "failed" && agentsDone > 0)} />
       {s.status === "done" && (
         <div className="flex items-center justify-between rounded-xl border border-success/30 bg-success-bg px-4 py-3 text-sm text-success">
           <span>Audit complete. Opening your results…</span>
@@ -62,7 +64,10 @@ export default function LiveAuditPage() {
       </div>
 
       {s.status === "failed" && s.error && (
-        <p role="alert" className="rounded-lg border border-primary/20 bg-accent p-3 text-sm text-accent-foreground">{s.error}</p>
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/20 bg-accent p-3 text-sm text-accent-foreground">
+          <span className="min-w-0 flex-1">{s.error}{agentsDone > 0 ? ` Partial results from ${agentsDone} of ${total} agents are on the Results tab.` : ""}</span>
+          <RunAgain auditId={id} />
+        </div>
       )}
 
       {s.auditSteps.length > 0 && (

@@ -13,8 +13,9 @@ def month_start(d: date | None = None) -> date:
 
 async def audits_this_month(db, user_id: str) -> int:
     start = month_start().isoformat()
+    # failed audits do not count (a server restart or provider outage is not the seller's fault)
     rows = (await db.table("audits").select("id", count="exact").eq("user_id", user_id).eq("kind", "manual")
-            .gte("created_at", start).limit(1).execute())
+            .neq("status", "failed").gte("created_at", start).limit(1).execute())
     return rows.count or 0
 
 

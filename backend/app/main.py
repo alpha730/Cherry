@@ -21,7 +21,12 @@ async def lifespan(app: FastAPI):
         log.exception("could not load llm_quota_state (run the migrations?)")
     from app.jobs.watchdog import start_scheduler, stop_scheduler
     start_scheduler()
+    # audits left `running` by a previous process (e.g. uvicorn --reload): fail them honestly, score partials
+    import asyncio
+    from app.pipeline.recover import recover_all
+    recovery = asyncio.create_task(recover_all())
     yield
+    recovery.cancel()
     stop_scheduler()
 
 

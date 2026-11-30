@@ -10,7 +10,7 @@ import { LABELS, StageArt } from "./stage-art";
 // three.js + react-three-fiber load only on capable desktops, after the page is interactive.
 const CherryCanvas = dynamic(() => import("./cherry-canvas"), { ssr: false });
 
-const NAMES = ["Seed", "Roots", "Blossom", "Fruit", "Harvest", "Packed & shipped"];
+const NAMES = ["Seed", "Roots", "Blossom", "Fruit", "Harvest", "Shipped"];
 
 function canRun3D() {
   try {

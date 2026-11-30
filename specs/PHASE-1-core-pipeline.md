@@ -28,7 +28,7 @@ One graph per persona; all 8 run concurrently. Route agents 1–4 → `buyer_age
 
 Graph nodes (each emits an `AgentStep`):
 1. `search` (code) — Amazon Search with the persona's query → compact records.
-2. `widen` (code) — Google Shopping with the same query → cross-store price context. Results without an Amazon ASIN are context only and cannot be shortlisted.
+2. `widen` (code) — **one shared Google Shopping call per audit** (query = the product's category), started by the orchestrator. Every agent receives the same market context: number of priced offers, min / p25 / median / p75 / max price, and the top 8 offers (title, store, price). Prices are parsed from the `price` string (Scrapingdog's `extracted_price` is wrong for Indian separators). Context only — offers cannot be shortlisted. If the call fails, every agent shows that and continues on Amazon data.
 3. `shortlist` (**LLM call a**) — input: persona + compact Amazon results + Google Shopping context → output: ≤5 ASINs (`agent_shortlist_max` in config), **ranked**, within budget and deal-breakers, each with a one-line reason.
 4. `inspect` (code) — Amazon Product for the **top 3** ranked shortlisted ASINs only (`agent_inspect_max` = 3 in config; served from `api_cache` when another agent already fetched it) → compact records with key bullets. Scrapingdog calls per agent: search 1 + shopping 1 + inspect ≤3 = **≤5** (≤40 per audit before cache hits).
 5. `decide` (**LLM call b**) — input: persona + the inspected compact records → output: `pick_asin`, `top3`, `per_candidate_reasons`, `deciding_factor`.
@@ -37,8 +37,8 @@ Graph nodes (each emits an `AgentStep`):
 
 **Model switches are shown, not hidden.** When a call fails over (429, daily limit, HTTP 503, timeout), the agent emits an `AgentStep` with `step_type = model_switch` and the message "switched to backup model <model id>" (model id and reason taken from the real failure). The agent card shows it in the live log.
 
-Budget: exactly 2 LLM calls per agent → **16 agent LLM calls per audit**. Every call passes through the per-provider rate limiter, so parallel agents queue instead of hitting 429. Limits: 60 s per agent (`agent_timeout_s`), temperature 0.3 (`agent_temperature`).
-Each reason **must quote a field value** (price, stars, review count, a bullet) from the compact records; code checks the quoted values exist in the records.
+Budget: 2 LLM calls per agent (+1 head-to-head if not discovered, +1 re-ask per answer with unverified quotes) → 16–40 agent LLM calls per audit. Every call passes through the per-(provider, model) rate limiter, so parallel agents queue instead of hitting 429. **Time limit: 60 s of LLM time per agent** (`agent_timeout_s`; includes rate-limiter queueing). Time waiting for Scrapingdog (queue + request) does not count; each Scrapingdog call keeps its own 60 s timeout. Temperature 0.3 (`agent_temperature`).
+Each reason **must quote a field value** (price, stars, review count, a bullet) from the compact records; code checks every quoted value literally occurs in that candidate's record. **If any quote is not found, the agent is re-asked once with the list of bad quotes** (one extra LLM call). Reasons still unverified after that are dropped (kept in step data as `dropped_reasons`). An agent with zero verified reasons is marked **failed** ("no reason survived quote verification"), shown honestly on its card, and excluded from the score. The same re-ask applies to the head-to-head answer; if its quotes still fail, the head-to-head pick is kept but its reason is dropped.
 
 ### 5. Discovery + head-to-head
 - `discovered` = seller's ASIN appeared in that agent's own search results (record `organic_position`). Computed in code.
@@ -71,7 +71,8 @@ Score, verdict, real-AI checks, fixer.
 - [ ] Not-discovered products get a head-to-head result.
 - [ ] Credits used per audit appear on screen and in `api_calls`.
 - [ ] Full run completes in under 3 minutes on a typical product.
-- [ ] Each agent makes exactly 2 LLM calls (+1 head-to-head only if not discovered); no 429 reaches the agents (the rate limiter queues).
+- [ ] Each agent makes 2 LLM calls (+1 head-to-head if not discovered, +1 re-ask per answer with unverified quotes); no 429 reaches the agents (the rate limiter queues).
+- [ ] Every kept reason's quotes are verified against the product data; unverifiable agents are marked failed, not hidden.
 - [ ] Killing one provider mid-run → agents fail over, audit still finishes.
 
 ## Handoff to Phase 2

@@ -14,7 +14,8 @@ from app.pipeline.ingest import IngestError, fetch_product
 from app.pipeline.personas import PersonaError, build_personas, category_for, default_price_band
 from app.schemas.agent import AgentStep
 from app.scrapingdog.client import ScrapingdogClient, ScrapingdogError, get_scrapingdog
-from app.scrapingdog.normalize import search_results
+from app.scrapingdog.normalize import market_context, search_results
+from app.schemas.product import MarketContext
 
 log = logging.getLogger(__name__)
 _TASKS: set[asyncio.Task] = set()
@@ -34,7 +35,7 @@ class AuditRun:
         self.ch = events.channel(audit_id)
         self.credits = 0
         self.t0 = time.perf_counter()
-        self.background: set[asyncio.Task] = set()
+        self.market: asyncio.Future | None = None
         self.sd.credit_listeners[audit_id] = self._on_credits
 
     def _on_credits(self, credits: int) -> None:
@@ -46,6 +47,23 @@ class AuditRun:
 
     async def on_switch(self, frm: str, to: str, reason: str) -> None:
         await self.audit_step(f"switched to backup model {to}", {"from": frm, "to": to, "reason": reason})
+
+    async def _market(self, query: str) -> MarketContext | None:
+        """The audit's ONE shared Google Shopping call (category query). Failure is shown, not hidden."""
+        try:
+            r = await self.sd.google_shopping(query, audit_id=self.audit_id, user_id=self.user_id)
+        except ScrapingdogError as e:
+            await self.audit_step(f"Google Shopping unavailable for “{query}” ({e}); agents will use Amazon data only",
+                                  {"error": str(e)})
+            return None
+        m = market_context(r.data, query, r.api_call_id)
+        if m.priced_count >= 2:
+            await self.audit_step(
+                f"Google Shopping market for “{query}”: {m.priced_count} priced offers, middle half "
+                f"₹{m.p25:,}–₹{m.p75:,}, median ₹{m.median:,}", {"api_call_id": r.api_call_id, **m.model_dump(exclude={"offers"})})
+        else:
+            await self.audit_step(f"Google Shopping returned no priced offers for “{query}”", {"api_call_id": r.api_call_id})
+        return m
 
     async def run(self) -> None:
         db = await get_service_client()
@@ -80,6 +98,8 @@ class AuditRun:
 
         category, _ = await category_for(self.router, snap, audit_id=self.audit_id, user_id=self.user_id,
                                          on_switch=self.on_switch)
+        # start the single shared Google Shopping call now; agents await it after their own search
+        self.market = asyncio.ensure_future(self._market(category.category))
         await db.table("audits").update({"snapshot": snap.model_dump(mode="json"), "checks": checks.model_dump(mode="json"),
                                          "category": category.model_dump()}).eq("id", self.audit_id).execute()
 
@@ -108,9 +128,7 @@ class AuditRun:
 
         results = await asyncio.gather(*(self._agent(db, i + 1, p, snap) for i, p in enumerate(personas)))
         done = sum(1 for ok in results if ok)
-        if self.background:  # let slow Scrapingdog calls finish so every charged credit is counted
-            await self.audit_step(f"Waiting for {len(self.background)} slow Google Shopping calls to finish so their credits are counted")
-            await asyncio.wait(set(self.background), timeout=s.scrapingdog_timeout_s * (s.scrapingdog_max_retries + 1))
+        await asyncio.wait({self.market})  # bounded by the client's own timeout; makes the credit count complete
         # credits from the authoritative log
         rows = (await db.table("api_calls").select("credits").eq("audit_id", self.audit_id).execute()).data
         self.credits = sum(r["credits"] or 0 for r in rows)
@@ -139,12 +157,12 @@ class AuditRun:
             await db.table("agent_runs").update({"steps": steps}).eq("id", row["id"]).execute()
 
         agent = BuyerAgent(index=index, persona=persona, seller=snap, sd=self.sd, router=self.router,
-                           audit_id=self.audit_id, user_id=self.user_id, emit=emit, background=self.background)
+                           audit_id=self.audit_id, user_id=self.user_id, emit=emit, market=self.market)
         try:
-            result = await asyncio.wait_for(agent.run(), timeout=s.agent_timeout_s)
+            # no outer timeout: the agent enforces its own LLM-time budget; Scrapingdog calls have their own
+            result = await agent.run()
         except Exception as e:
-            reason = (f"timed out after {s.agent_timeout_s:.0f}s" if isinstance(e, TimeoutError)
-                      else str(e) if isinstance(e, (AgentFailed, LLMAllFailed, ScrapingdogError))
+            reason = (str(e) if isinstance(e, (AgentFailed, LLMAllFailed, ScrapingdogError))
                       else f"{type(e).__name__}: {e}")
             await db.table("agent_runs").update({"status": "failed", "error": reason[:2000], "steps": steps,
                                                  "finished_at": datetime.now(UTC).isoformat()}).eq("id", row["id"]).execute()
@@ -152,5 +170,6 @@ class AuditRun:
             return False
         await db.table("agent_runs").update({"status": "done", "result": result.model_dump(mode="json"), "steps": steps,
                                              "finished_at": datetime.now(UTC).isoformat()}).eq("id", row["id"]).execute()
-        self.ch.publish("agent_done", result.model_dump(mode="json"))
+        self.ch.publish("agent_done", {**result.model_dump(mode="json"), "llm_seconds": round(agent.llm_seconds, 1),
+                                       "llm_calls": agent.llm_calls})
         return True

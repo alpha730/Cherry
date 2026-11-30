@@ -112,3 +112,18 @@ class CompactRecord(BaseModel):
     badges: list[str] = Field(default_factory=list)
     organic_position: int | None = None
     key_bullets: list[str] = Field(default_factory=list)
+
+
+class MarketContext(BaseModel):
+    """ONE shared Google Shopping call per audit (category query). Price stats are computed from the
+    parsed `price` strings of the real offers; the agents get this as price context only."""
+    query: str
+    offer_count: int
+    priced_count: int
+    min: int | None = None
+    p25: int | None = None
+    median: int | None = None
+    p75: int | None = None
+    max: int | None = None
+    offers: list[ShoppingResult] = Field(default_factory=list)  # top offers by position (context)
+    api_call_id: int | None = None

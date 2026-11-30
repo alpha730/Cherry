@@ -2,6 +2,16 @@
 
 Schema, contract and architecture changes. Newest first.
 
+## 2026-11-30 — Phase 1 decisions (after the first live audits)
+- **Google Shopping: one shared call per audit** (category query) instead of one per agent. It was 80 of 98 credits and the main latency. New `MarketContext` schema (offer count, min/p25/median/p75/max from parsed `price` strings, top 8 offers) is given to all 8 agents.
+- **Per-agent 60 s limit = LLM time only.** Scrapingdog queue/request time no longer counts; each Scrapingdog call keeps its own 60 s timeout. The outer `asyncio.wait_for` around the agent was removed. `SCRAPINGDOG_CONCURRENCY` stays 5 until the plan's limit is confirmed.
+- **Quote verification enforced**: one re-ask with the list of bad quotes, then unverified reasons are dropped; an agent with zero verified reasons fails and is excluded from the score. Head-to-head uses the same re-ask; its reason is dropped if still unverified.
+- **Agent 8 → `qwen/qwen3.8-27b`** (strict JSON passed live: tiny schema and full `DecideOutput`, 9/9 quotes verified). Groq `reasoning_effort` is now per model (gpt-oss only).
+- **Real-AI = Google AI Mode only while Scrapingdog's ChatGPT API returns empty bodies.** UI shows "ChatGPT check unavailable"; R is computed over engines that answered; ChatGPT is retried every audit.
+- Restore point before these changes: commit `95dabc4`.
+- **OpenRouter emergency fallback scaffolded, not wired.** Provider `call_openrouter` with a hard guard (model id must end in `:free` and be in `openrouter_allowed_families`; refused before any request — tested). `verify_apis.py --only openrouter` lists models live and reads `/key`. Live result: 472 models, 10 `:free`, **0 free Qwen/DeepSeek** → no route uses OpenRouter. `/key`: `is_free_tier: true`, `free_model_daily_requests.limit: 50`; RPM not exposed (deprecated field). `OPENROUTER_LIMITS` not set until a model is chosen and a test call returns headers.
+- Live rerun findings: Amazon.in returns 0 results for some long Hinglish sentences (real outcome; agent marked failed); one shortlist named ASINs not in the results; Google Shopping category query returns a wide, appliance-heavy price spread (mixer grinder median ₹18,216) — market context needs review.
+
 ## 2026-11-30 — Phase 0
 - **Live field names (verify_apis.py, query "mixer grinder 750 watt under 2000", ASIN B0GWCRPGDB)** — schemas in `backend/app/schemas/` use these:
   - Amazon Search `results[]`: `asin, title, extracted_price, price, stars ("4.0"), rating (int), reviews (int, rounded from "2.3K"), total_reviews ("2.3K"), sponsored, organic_position, absolute_position, is_amazon_choice, is_best_seller, has_prime, badges[], number_of_people_bought, image`.

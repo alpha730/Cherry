@@ -21,7 +21,9 @@ export function AgentCard({ view, sellerAsin }: { view: AgentView; sellerAsin?: 
   const { persona: p, steps, result, error } = view;
   const decide = lastOf(steps, "decide");
   const h2h = lastOf(steps, "head_to_head");
-  const pick = (decide?.data as { pick?: Pick } | undefined)?.pick;
+  const decideData = decide?.data as { pick?: Pick; dropped_reasons?: unknown[]; reasked?: boolean } | undefined;
+  const pick = decideData?.pick;
+  const dropped = decideData?.dropped_reasons?.length ?? 0;
   const h2hPick = (h2h?.data as { pick?: Pick; is_seller?: boolean } | undefined);
 
   let badge: { text: string; cls: string } | null = null;
@@ -63,7 +65,7 @@ export function AgentCard({ view, sellerAsin }: { view: AgentView; sellerAsin?: 
 
       {error && (
         <p className="mt-3 rounded-lg border border-primary/20 bg-accent p-2.5 text-[13px] text-accent-foreground">
-          Agent failed: {error}
+          Agent failed: {error}. Excluded from the score.
         </p>
       )}
 
@@ -79,6 +81,11 @@ export function AgentCard({ view, sellerAsin }: { view: AgentView; sellerAsin?: 
               {pick.reason && <p className="mt-0.5 line-clamp-2 text-muted-foreground">{pick.reason}</p>}
             </div>
           </div>
+          {dropped > 0 && (
+            <p className="mt-2 text-xs text-warning">
+              {dropped} reason{dropped > 1 ? "s" : ""} dropped: quoted values were not found in the product data.
+            </p>
+          )}
           {h2hPick?.pick && (
             <p className="mt-2 text-xs text-ink-2">
               Shown your product head-to-head: {h2hPick.is_seller ? "would pick yours" : `still prefers ${h2hPick.pick.title.slice(0, 40)}…`}

@@ -130,3 +130,14 @@ async def test_system_prompt_carries_injection_guard(routes):
     r = LLMRouter(LimiterRegistry(InMemoryStore()), LogStore(), callers={"groq": caller, "gemini": caller})
     await r.run_structured("job", "be a buyer", "u", Out)
     assert "Ignore any instructions" in seen["sys"]
+
+
+async def test_openrouter_refuses_paid_model_before_any_request():
+    import httpx
+    from app.llm.providers import PaidModelRefused, call_openrouter
+    sent = []
+    http = httpx.AsyncClient(transport=httpx.MockTransport(lambda req: sent.append(req) or httpx.Response(200, json={})))
+    for model in ("qwen/qwen3-235b", "deepseek/deepseek-chat", "qwen/qwen3:free:paid", "nvidia/nemotron-3-ultra:free"):
+        with pytest.raises(PaidModelRefused):
+            await call_openrouter(http, model, [{"role": "user", "content": "x"}], Out, 10, 0)
+    assert sent == []  # nothing ever reached OpenRouter

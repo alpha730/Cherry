@@ -11,7 +11,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
-PROVIDERS = ("groq", "gemini")
+PROVIDERS = ("groq", "gemini", "openrouter")
 
 
 class ModelLimits(BaseModel):
@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     scrapingdog_api_key: str = ""
     groq_api_key: str = ""
     gemini_api_key: str = ""
+    openrouter_api_key: str = ""
     supabase_url: str = ""
     supabase_service_role_key: str = ""
     supabase_anon_key: str = ""
@@ -40,15 +41,18 @@ class Settings(BaseSettings):
     # --- model IDs (context section 6) ---
     groq_model: str = "openai/gpt-oss-120b"
     gemini_model: str = ""  # chosen from verify_apis.py list-models output
+    openrouter_model: str = ""  # emergency-only; must end in ":free" (hard guard in providers.py)
 
-    # gpt-oss on Groq is a reasoning model; lower effort = fewer tokens against the 8K TPM limit.
-    groq_reasoning_effort: str | None = "low"
+    # Per-model reasoning effort (gpt-oss only); fewer reasoning tokens against the 8K TPM limit.
+    groq_reasoning_effort: dict[str, str] = Field(
+        default_factory=lambda: {"openai/gpt-oss-120b": "low", "openai/gpt-oss-20b": "low"})
     # Models that reject a separate system instruction: the system text is merged into the first user turn.
     llm_no_system_instruction_prefixes: list[str] = Field(default_factory=lambda: ["gemma-"])
 
     # --- provider base URLs ---
     groq_base_url: str = "https://api.groq.com/openai/v1"
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
     scrapingdog_base_url: str = "https://api.scrapingdog.com"
 
     # --- Scrapingdog credit prices (context section 5) ---
@@ -85,7 +89,7 @@ class Settings(BaseSettings):
                                     "gemini:gemma-4-31b-it", "groq:openai/gpt-oss-120b"] for i in (4, 5, 6)},
             "buyer_agent_7": ["groq:openai/gpt-oss-120b", "gemini:gemma-4-31b-it",
                               "gemini:gemini-3.5-flash-lite", "gemini:gemini-3.1-flash-lite"],
-            "buyer_agent_8": ["groq:openai/gpt-oss-20b", "gemini:gemma-4-31b-it",
+            "buyer_agent_8": ["groq:qwen/qwen3.8-27b", "gemini:gemma-4-31b-it",
                               "gemini:gemini-3.1-flash-lite", "gemini:gemini-3.5-flash-lite"],
             "category": ["gemini:gemini-3.5-flash-lite", "gemini:gemini-3.1-flash-lite",
                          "gemini:gemma-4-31b-it", "groq:openai/gpt-oss-120b"],
@@ -114,6 +118,10 @@ class Settings(BaseSettings):
     # cannot be called (the limiter refuses).
     groq_limits: dict[str, ModelLimits] = Field(default_factory=dict)
     gemini_limits: dict[str, ModelLimits] = Field(default_factory=dict)
+    # OpenRouter limits are per key; keyed by model id for the limiter. Values from verify_apis.py (/key + headers).
+    openrouter_limits: dict[str, ModelLimits] = Field(default_factory=dict)
+    # Emergency-only OpenRouter models must be ":free" AND from these families.
+    openrouter_allowed_families: list[str] = Field(default_factory=lambda: ["qwen", "deepseek"])
 
     # Fallback daily-quota reset (time zone whose midnight resets the daily quota), used only when
     # a daily 429 carries no reset hint. Gemini docs: "RPD quotas reset at midnight Pacific time."
@@ -124,8 +132,7 @@ class Settings(BaseSettings):
     agent_shortlist_max: int = 5
     agent_inspect_max: int = 3  # Amazon Product fetched only for the top N ranked shortlisted ASINs
     agent_temperature: float = 0.3
-    agent_timeout_s: float = 60.0
-    agent_widen_timeout_s: float = 20.0  # Google Shopping is price context only; never blocks an agent longer
+    agent_timeout_s: float = 60.0  # per-agent LLM time only; Scrapingdog wait/request time is not counted
 
     # --- Cherry Score weights (context section 9) ---
     weight_discovery: float = 0.15
@@ -139,6 +146,7 @@ class Settings(BaseSettings):
             self.scrapingdog_api_key,
             self.groq_api_key,
             self.gemini_api_key,
+            self.openrouter_api_key,
             self.supabase_service_role_key,
             self.resend_api_key,
         ]

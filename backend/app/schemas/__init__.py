@@ -26,6 +26,7 @@ from app.schemas.product import (
     CompactRecord,
     CustomerReview,
     ListingChecks,
+    MarketContext,
     ProductSnapshot,
     RatingBucket,
     SearchResult,
@@ -36,5 +37,5 @@ from app.schemas.product import (
 FRONTEND_MODELS = [
     ProductSnapshot, ListingChecks, SearchResult, ShoppingResult, Persona, AgentStep, AgentResult,
     RealAICheck, Verdict, ScoreRates, ListingFix, TrackedProductCreate, TrackedProductOut,
-    AuditCreate, AuditOut, HealthScrapingdog, AgentRunOut, AuditDetail,
+    AuditCreate, AuditOut, HealthScrapingdog, AgentRunOut, AuditDetail, MarketContext,
 ]

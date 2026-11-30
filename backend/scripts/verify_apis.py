@@ -259,6 +259,61 @@ async def check_groq_models(http: httpx.AsyncClient) -> None:
                     f"{len(models)} models, {len(rows)} probed" + ("" if primary is not None else f"; {s.groq_model} missing")))
 
 
+async def check_openrouter(http: httpx.AsyncClient, test_models: list[str]) -> None:
+    """Emergency-only fallback. Lists models live, keeps only ':free' ids from the allowed families,
+    reads the key's real limits (/key) and tests JSON output on the given (or first allowed) models."""
+    from app.llm.providers import PaidModelRefused, assert_free_openrouter_model
+    s = get_settings()
+    header("LLM  openrouter   list-models (free + allowed families only)")
+    r = await http.get(f"{s.openrouter_base_url}/models", timeout=30)
+    if r.status_code != 200:
+        line(f"  list-models HTTP {r.status_code}: {r.text[:500]}")
+        RESULTS.append(("llm:openrouter", False, f"list-models HTTP {r.status_code}"))
+        return
+    ms = r.json().get("data", [])
+    free = [m for m in ms if m["id"].endswith(":free")]
+    allowed = [m for m in free if m["id"].split("/")[0] in s.openrouter_allowed_families]
+    line(f"  models: {len(ms)} | ':free': {len(free)} | free in {s.openrouter_allowed_families}: {len(allowed)}")
+    for m in allowed:
+        sp = m.get("supported_parameters") or []
+        line(f"    {m['id']:55s} structured_outputs={'structured_outputs' in sp} tools={'tools' in sp}")
+    if not s.openrouter_api_key:
+        line("  OPENROUTER_API_KEY is not set: key limits + JSON test skipped")
+        RESULTS.append(("llm:openrouter", False, "OPENROUTER_API_KEY not set"))
+        return
+    auth = {"Authorization": f"Bearer {s.openrouter_api_key}"}
+    k = await http.get(f"{s.openrouter_base_url}/key", headers=auth, timeout=30)
+    line(f"  /key HTTP {k.status_code}: {k.text[:600] if k.status_code != 200 else k.json().get('data')}")
+    models = test_models or [m["id"] for m in allowed[:1]]
+    if not models:
+        RESULTS.append(("llm:openrouter", False, "no free model in the allowed families"))
+        return
+    for mid in models:
+        header(f"LLM  openrouter   model={mid}")
+        try:
+            assert_free_openrouter_model(mid)
+        except PaidModelRefused as e:
+            line(f"  REFUSED by guard: {e}")
+            RESULTS.append((f"llm:openrouter:{mid}", False, "refused by :free guard"))
+            continue
+        body = {"model": mid, "messages": [{"role": "user", "content": TINY_PROMPT}],
+                "response_format": {"type": "json_schema", "json_schema": {"name": "tiny", "strict": True, "schema": TINY_SCHEMA}},
+                "max_tokens": 1500, "provider": {"allow_fallbacks": False, "require_parameters": True}}
+        t0 = time.perf_counter()
+        rr = await http.post(f"{s.openrouter_base_url}/chat/completions", json=body, headers=auth, timeout=90)
+        line(f"  HTTP {rr.status_code}  {int((time.perf_counter() - t0) * 1000)} ms")
+        line(f"  rate-limit headers: {ratelimit_headers(rr.headers) or 'none returned'}")
+        if rr.status_code != 200:
+            line(f"  body: {rr.text[:1000]}")
+            RESULTS.append((f"llm:openrouter:{mid}", False, f"HTTP {rr.status_code}"))
+            continue
+        d = rr.json()
+        content = (d.get("choices") or [{}])[0].get("message", {}).get("content")
+        line(f"  content: {content}")
+        ok = _valid_tiny(content)
+        RESULTS.append((f"llm:openrouter:{mid}", ok, f"structured={'valid' if ok else 'INVALID'}"))
+
+
 def _valid_tiny(content: str | None) -> bool:
     try:
         obj = json.loads(content or "")
@@ -359,7 +414,8 @@ async def main() -> int:
     ap.add_argument("--asin")
     ap.add_argument("--query")
     ap.add_argument("--short-link", help="an amzn.in short link to resolve via /scrape")
-    ap.add_argument("--only", choices=["scrapingdog", "llm", "groq", "gemini"], help="run only one group")
+    ap.add_argument("--only", choices=["scrapingdog", "llm", "groq", "gemini", "openrouter"], help="run only one group")
+    ap.add_argument("--openrouter-models", default="", help="comma-separated ':free' OpenRouter model ids to test")
     ap.add_argument("--gemini-models", default="", help="comma-separated Gemini model ids to test (default: GEMINI_MODEL)")
     ap.add_argument("--asin-from-search", action="store_true",
                     help="take --asin from the first organic result (sponsored=false, lowest organic_position) of the live Amazon Search")
@@ -411,6 +467,8 @@ async def main() -> int:
                 await check_openai_compat(http, f"groq:{gm}", s.groq_base_url, s.groq_api_key, gm)
         if a.only in (None, "llm", "gemini"):
             await check_gemini(http, [m for m in a.gemini_models.split(",") if m])
+        if a.only in (None, "llm", "openrouter"):
+            await check_openrouter(http, [m for m in a.openrouter_models.split(",") if m])
 
     header("SUMMARY")
     for name, ok, note in RESULTS:

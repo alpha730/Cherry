@@ -39,8 +39,8 @@ async def call_groq(http: httpx.AsyncClient, model: str, messages: Messages, sch
         "max_tokens": max_tokens,
         "temperature": temperature,
     }
-    if s.groq_reasoning_effort:
-        body["reasoning_effort"] = s.groq_reasoning_effort
+    if effort := s.groq_reasoning_effort.get(model):
+        body["reasoning_effort"] = effort
     try:
         r = await http.post(f"{s.groq_base_url}/chat/completions", json=body,
                             headers={"Authorization": f"Bearer {s.groq_api_key}"}, timeout=s.llm_timeout_s)
@@ -96,4 +96,52 @@ async def call_gemini(http: httpx.AsyncClient, model: str, messages: Messages, s
     return Completion(text, u.get("promptTokenCount"), out or None, cands[0].get("finishReason"))
 
 
-CALLERS = {"groq": call_groq, "gemini": call_gemini}
+class PaidModelRefused(ProviderError):
+    """Raised before any request is sent: only ':free' OpenRouter models may ever be called."""
+
+
+def assert_free_openrouter_model(model: str) -> None:
+    s = get_settings()
+    family = model.split("/", 1)[0].lower()
+    if not model.endswith(":free"):
+        raise PaidModelRefused("openrouter", model, "refused: model id does not end in ':free' (paid usage is blocked)")
+    if family not in s.openrouter_allowed_families:
+        raise PaidModelRefused("openrouter", model, f"refused: family '{family}' is not in openrouter_allowed_families")
+
+
+async def call_openrouter(http: httpx.AsyncClient, model: str, messages: Messages, schema: type[BaseModel],
+                          max_tokens: int, temperature: float) -> Completion:
+    """Emergency-only fallback. Hard guard: refuses any model id not ending in ':free'.
+    Structured output via strict json_schema; the router's Pydantic validation + repair retry covers the rest."""
+    assert_free_openrouter_model(model)
+    s = get_settings()
+    body = {
+        "model": model,
+        "messages": messages,
+        "response_format": {"type": "json_schema",
+                            "json_schema": {"name": schema.__name__, "strict": True,
+                                            "schema": openai_strict_schema(schema)}},
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+        # never let OpenRouter route to a paid variant/provider
+        "provider": {"allow_fallbacks": False, "require_parameters": True},
+    }
+    try:
+        r = await http.post(f"{s.openrouter_base_url}/chat/completions", json=body,
+                            headers={"Authorization": f"Bearer {s.openrouter_api_key}"}, timeout=s.llm_timeout_s)
+    except httpx.TimeoutException:
+        raise ProviderError("openrouter", model, "timeout")
+    except httpx.HTTPError as e:
+        raise ProviderError("openrouter", model, f"network {type(e).__name__}")
+    if r.status_code != 200:
+        raise ProviderError("openrouter", model, "http", r.status_code, dict(r.headers), r.text[:2000])
+    d = r.json()
+    if "error" in d:
+        raise ProviderError("openrouter", model, "error body", 502, dict(r.headers), str(d["error"])[:2000])
+    ch = d["choices"][0]
+    u = d.get("usage") or {}
+    return Completion(ch["message"].get("content") or "", u.get("prompt_tokens"), u.get("completion_tokens"),
+                      ch.get("finish_reason"))
+
+
+CALLERS = {"groq": call_groq, "gemini": call_gemini, "openrouter": call_openrouter}

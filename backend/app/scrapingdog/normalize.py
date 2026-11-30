@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.schemas.product import (
+    MarketContext,
     Badges,
     CompactRecord,
     CustomerReview,
@@ -159,3 +160,16 @@ def compact_from_snapshot(p: ProductSnapshot, organic_position: int | None = Non
     return CompactRecord(asin=p.asin, title=p.title[:200], price=p.price, stars=p.rating,
                          review_count=p.review_count, badges=badges, organic_position=organic_position,
                          key_bullets=[b[:bullet_chars] for b in p.bullets[:bullets]])
+
+
+def market_context(raw: dict, query: str, api_call_id: int | None = None, top: int = 8) -> MarketContext:
+    import statistics
+    offers = shopping_results(raw)
+    prices = sorted(o.price for o in offers if o.price)
+    q = statistics.quantiles(prices, n=4) if len(prices) >= 2 else None
+    return MarketContext(
+        query=query, offer_count=len(offers), priced_count=len(prices),
+        min=prices[0] if prices else None, max=prices[-1] if prices else None,
+        p25=int(round(q[0])) if q else None, median=int(statistics.median(prices)) if prices else None,
+        p75=int(round(q[2])) if q else None,
+        offers=sorted(offers, key=lambda o: o.position or 999)[:top], api_call_id=api_call_id)

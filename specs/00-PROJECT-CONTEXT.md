@@ -116,12 +116,14 @@ Cerebras was dropped (it requires a payment method) and GitHub Models was retire
 | Buyer agents 1–3 (`buyer_agent_1..3`) | `gemini-3.5-flash-lite` | 3.1 Flash Lite → Gemma 4 31B → Groq 120b | 15 RPM / 500 RPD per model |
 | Buyer agents 4–6 (`buyer_agent_4..6`) | `gemini-3.1-flash-lite` | 3.5 Flash Lite → Gemma 4 31B → Groq 120b | Separate per-model quota |
 | Buyer agent 7 | Groq `openai/gpt-oss-120b` | Gemma 4 31B → Flash Lite | Groq TPM is 8K per model |
-| Buyer agent 8 | Groq `openai/gpt-oss-20b` | Gemma 4 31B → Flash Lite | Second Groq model = second 8K TPM bucket |
+| Buyer agent 8 | Groq `qwen/qwen3.8-27b` | Gemma 4 31B → Flash Lite | Second Groq model = second 8K TPM bucket (strict JSON verified live) |
 | Category + seed keywords (`category`) | `gemini-3.5-flash-lite` | 3.1 Flash Lite → Gemma → Groq | One small call |
 | Persona builder (`persona`) | `gemini-3.6-flash` | Flash Lite → Gemma | Writing quality |
 | Verdict analyzer (`verdict`) | `gemini-3.8-flash` (responseSchema) | Flash Lite → Gemma | Guaranteed JSON |
 | Fixer (`fixer`) | `gemini-4-hydrogen` (responseSchema) | Flash Lite → Gemma | Writing quality |
 | Claim verifier, brand-mention confirm | Groq `openai/gpt-oss-120b` | Gemma → 3.5 Flash Lite | Independent from fixer's provider |
+
+**OpenRouter — emergency-only, last in every chain (not yet wired).** Only model ids ending in `:free` from the allowed families (`openrouter_allowed_families`, default Qwen + DeepSeek) may be called; `call_openrouter` refuses anything else before sending a request, and requests set `provider.allow_fallbacks=false`. Live check 2026-11-30: 10 `:free` models exist, **none are Qwen or DeepSeek**, so no OpenRouter target is in any route yet. Key limits from `/key`: free tier, 50 free-model requests/day.
 
 **DEV_MODE** (default true) removes the full-Flash models (3.6 Flash, 3.8 Flash, 4 Hydrogen — 20 requests/day each on the free tier) from every route, so testing runs on Flash Lite / Gemma / Groq only. Set `DEV_MODE=false` for the demo. HTTP 503 ("high demand") and timeouts also move to the next target (no exhaustion mark).
 
@@ -151,7 +153,7 @@ Rates over N = 8 personas:
 - Discovery (D): share of agents whose own search surfaced the product — weight 0.15
 - Shortlist (S): share that put it in their top 3 — weight 0.25
 - Pick (P): share that chose it — weight 0.40
-- Real-AI (R): share of the 16 real ChatGPT + AI Mode answers that mention it — weight 0.20
+- Real-AI (R): share of the real ChatGPT + AI Mode answers that mention it, over the answers actually received (ChatGPT currently unavailable → AI Mode only) — weight 0.20
 
 Cherry Score = 100 × (0.15·D + 0.25·S + 0.40·P + 0.20·R). Weights live in config.
 

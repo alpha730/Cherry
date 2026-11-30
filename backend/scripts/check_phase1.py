@@ -82,6 +82,7 @@ async def main() -> int:
             t0 = time.perf_counter()
             counts: Counter = Counter()
             first_step_at: dict[str, float] = {}
+            agent_meta: dict[str, dict] = {}
             done_at: dict[str, float] = {}
             last_credit = 0
             final = None
@@ -93,6 +94,8 @@ async def main() -> int:
                     print(f"   {el:6.1f}s {data['persona_id']} [{data['step_type']}] {data['message']}")
                 elif name in ("agent_done", "agent_failed"):
                     done_at[data["persona_id"]] = el
+                    if name == "agent_done":
+                        agent_meta[data["persona_id"]] = {"llm_calls": data.get("llm_calls"), "llm_s": data.get("llm_seconds")}
                     print(f"   {el:6.1f}s {data['persona_id']} {name.upper()} {data.get('pick_asin') or data.get('error')}")
                 elif name == "credits_update":
                     last_credit = data["credits_used"]
@@ -118,28 +121,34 @@ async def main() -> int:
             f"first-step times (s): {[round(x, 1) for x in starts]}; agent_step events: {counts['agent_step']}")
         runs = d["runs"]
         okruns = [r for r in runs if r["status"] == "done"]
-        quote_lines = []
+        quote_lines, reasks, dropped_total = [], 0, 0
         for r in okruns:
             dec = next(st for st in r["steps"] if st["step_type"] == "decide")
             qc = dec["data"]["quote_check"]
-            v = sum(len(x["verified"]) for x in qc.values())
-            n = v + sum(len(x["unverified"]) for x in qc.values())
-            quote_lines.append(f"{r['persona_id']}: {v}/{n} quotes verified")
+            reasks += bool(dec["data"].get("reasked"))
+            dropped_total += len(dec["data"].get("dropped_reasons") or [])
+            kept = r["result"]["per_candidate_reasons"]
+            quote_lines.append(f"{r['persona_id']}: {len(kept)} verified reasons"
+                               + (f", {len(dec['data']['dropped_reasons'])} dropped" if dec["data"].get("dropped_reasons") else "")
+                               + (" (re-asked)" if dec["data"].get("reasked") else ""))
+        failed_runs = [(r["persona_id"], r["error"]) for r in runs if r["status"] == "failed"]
         rec("Each agent ends with a pick whose reasons quote real field values",
-            len(okruns) == 8 and all(r["result"]["pick_asin"] for r in okruns),
-            f"done={len(okruns)}/8, failed={[(r['persona_id'], r['error']) for r in runs if r['status'] == 'failed']}; " + "; ".join(quote_lines))
-        llm_counts = {}
-        for r in okruns:
-            llm_counts[r["persona_id"]] = sum(1 for st in r["steps"] if st["step_type"] in ("shortlist", "decide", "head_to_head"))
+            len(okruns) == 8 and all(r["result"]["pick_asin"] and r["result"]["per_candidate_reasons"] for r in okruns),
+            f"done={len(okruns)}/8, failed={failed_runs}; re-asked={reasks}, reasons dropped={dropped_total}; " + "; ".join(quote_lines))
         undiscovered = [r for r in okruns if not r["result"]["discovered"]]
         rec("Not-discovered products get a head-to-head result",
             bool(okruns) and all(r["result"]["head_to_head_pick"] for r in undiscovered),
             f"not discovered: {[r['persona_id'] for r in undiscovered]}; h2h picks: "
             f"{[(r['persona_id'], r['result']['head_to_head_pick']) for r in undiscovered]}; "
             f"discovered: {[(r['persona_id'], r['result']['organic_position']) for r in okruns if r['result']['discovered']]}")
-        rec("LLM calls per agent: 2 (+1 head-to-head if not discovered)",
-            bool(okruns) and all(llm_counts[r["persona_id"]] == (2 if r["result"]["discovered"] else 3) for r in okruns),
-            f"{llm_counts}")
+        def expected(r):
+            base = 2 if r["result"]["discovered"] else 3
+            return base, base * 2
+        llm_ok = bool(okruns) and all(expected(r)[0] <= (agent_meta.get(r["persona_id"], {}).get("llm_calls") or 0) <= expected(r)[1]
+                                      for r in okruns)
+        rec("LLM calls per agent: 2 (+1 head-to-head if not discovered, +1 re-ask per unverified answer); LLM time <= 60 s",
+            llm_ok and all((m.get("llm_s") or 0) <= 60 for m in agent_meta.values()),
+            f"{ {k: v for k, v in sorted(agent_meta.items())} }")
         calls = (await db.table("api_calls").select("api,credits,cached").eq("audit_id", au["id"]).execute()).data
         total = sum(c["credits"] for c in calls)
         rec("Credits per audit on screen (SSE) and in api_calls",
@@ -149,6 +158,8 @@ async def main() -> int:
             f"audit.credits_used={d['audit']['credits_used']}; last SSE credits_update={last_credit}; audit_done credits={final and final[1].get('credits_used')}")
         llm = (await db.table("llm_calls").select("job,provider,model,status").eq("audit_id", au["id"]).execute()).data
         switches = sum(1 for r in runs for st in r["steps"] if st["step_type"] == "model_switch")
+        shopping = sum(1 for c in calls if c["api"] == "google_shopping")
+        rec("One shared Google Shopping call per audit", shopping == 1, f"google_shopping calls logged for this audit: {shopping}")
         rec("Full run under 3 minutes", wall < 180 and final is not None and final[0] == "audit_done",
             f"wall time {wall:.1f}s; llm_calls={len(llm)} {Counter((x['model'], x['status']) for x in llm)}; model_switch steps={switches}")
     finally:

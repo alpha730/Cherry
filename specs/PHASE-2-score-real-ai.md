@@ -2,6 +2,8 @@
 
 > Read `00-PROJECT-CONTEXT.md` first. Builds on the audit pipeline from Phase 1.
 
+> **2026-11-30 decision — ChatGPT scraper unavailable.** Scrapingdog's ChatGPT API returned an empty body (`conversation: []`) on every live attempt. Until it works: Real-AI runs on **Google AI Mode only**; the UI shows "ChatGPT check unavailable" (with the real error) instead of answers; **R is computed over the engines that actually answered** (e.g. 8 AI Mode answers → R = mentions / 8), and the denominator is shown. The ChatGPT code path stays and is **retried on every audit**; if it answers, it counts again automatically.
+
 ## Goal
 After the agents finish, the seller sees a Cherry Score, the four rates as a funnel, the top 3 reasons they lost (with real numbers), and what the **real** ChatGPT and Google AI Mode say for the same queries.
 

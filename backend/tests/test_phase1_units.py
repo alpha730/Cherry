@@ -59,3 +59,13 @@ def test_quote_check():
 def test_money_accepts_float_int_and_text():
     from app.scrapingdog.normalize import money
     assert money(773.75) == 774 and money(1599) == 1599 and money("₹3,939") == 3939 and money(None) is None
+
+
+def test_reason_ok_requires_all_quotes_in_own_record():
+    from app.pipeline.agent import reason_ok, unverified_quotes
+    recs = {"A": CompactRecord(asin="A", title="T", price=1599, stars=4.0, review_count=2380),
+            "B": CompactRecord(asin="B", title="U", price=999)}
+    assert reason_ok(CandidateReason(asin="A", reason="r", quoted_values=["1599", "4.0"]), recs)
+    assert not reason_ok(CandidateReason(asin="A", reason="r", quoted_values=["1599", "999"]), recs)  # 999 is B's
+    assert not reason_ok(CandidateReason(asin="A", reason="r", quoted_values=[]), recs)  # must quote something
+    assert unverified_quotes(["₹999", "3 jars"], list(recs.values())) == ["3 jars"]

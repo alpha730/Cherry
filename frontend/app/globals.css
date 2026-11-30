@@ -541,40 +541,12 @@ html[data-refract] .droplet {
   100% { transform: none; }
 }
 
-/* ---------- landing: phone animations (no WebGL) ----------
-   <MobileStageArt> sets data-play when a stage scrolls into view, and data-visible while it is on screen (looping
-   animations pause off screen). Only transform, opacity, stroke-dashoffset and fill are animated. With
-   prefers-reduced-motion the global rule above stops all of this, so the pictures are static. */
-.sa-fruit { fill: var(--primary); }
-[data-play] { transition: opacity 600ms var(--ease-out), transform 700ms var(--spring); }
-[data-play="false"] { opacity: 0; transform: translateY(24px) scale(0.92); }
-[data-play="true"] { opacity: 1; transform: none; }
-[data-visible="false"] * { animation-play-state: paused !important; }
-[data-play="true"] .sa-draw { stroke-dasharray: 1; animation: sa-draw 900ms var(--ease-out) both; }
-[data-play="true"] .sa-pop { transform-box: fill-box; transform-origin: center; animation: sa-pop 520ms var(--spring) both; }
-[data-play="true"] .sa-late { animation-delay: 450ms; }
-[data-play="true"] .sa-later { animation-delay: 800ms; }
-[data-play="true"] .sa-bob { animation: sa-bob 3.2s ease-in-out infinite; }
-[data-play="true"] .sa-pulse { transform-box: fill-box; transform-origin: center; animation: sa-pulse 2.4s ease-in-out infinite; }
-[data-play="true"] .sa-bloom { transform-origin: 120px 112px; animation: sa-bloom 900ms var(--spring) 300ms both; }
-[data-play="true"] .sa-orbit { animation: sa-spin 18s linear infinite; }
-[data-play="true"] .sa-judge circle { animation: sa-fade 500ms ease both; }
-[data-play="true"] .sa-judge .sa-hit { transform-box: fill-box; transform-origin: center; animation: sa-pop 520ms var(--spring) 700ms both; }
-[data-play="true"] .sa-ripen { animation: sa-ripen 1400ms ease 200ms both; }
-[data-play="true"] .sa-ring { animation: sa-draw 1200ms var(--ease-out) 200ms both; }
-[data-play="true"] .sa-glow { transform-box: fill-box; transform-origin: center; animation: sa-glow 2.8s ease-in-out 1.2s infinite; }
-[data-play="true"] .sa-crate { animation: sa-slide-up 700ms var(--spring) both; }
-[data-play="true"] .sa-drop { animation: sa-drop 700ms var(--spring) 450ms both; }
-[data-play="true"] .sa-speed { animation: sa-speed 1.6s ease-in-out 1s infinite; }
-@keyframes sa-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-@keyframes sa-pop { from { transform: scale(0); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes sa-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-@keyframes sa-pulse { 50% { transform: scale(1.12); } }
-@keyframes sa-bloom { from { transform: scale(0.2) rotate(-40deg); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes sa-spin { to { transform: rotate(360deg); } }
-@keyframes sa-fade { from { opacity: 0; } }
-@keyframes sa-ripen { 0% { fill: #a3c43a; } 50% { fill: #facc15; } 100% { fill: var(--primary); } }
-@keyframes sa-glow { 50% { transform: scale(1.04); } }
-@keyframes sa-slide-up { from { transform: translateY(60px); opacity: 0; } }
-@keyframes sa-drop { from { transform: translateY(-70px); opacity: 0; } }
-@keyframes sa-speed { 0%, 100% { opacity: 0.3; transform: none; } 50% { opacity: 1; transform: translateX(-6px); } }
+/* ---------- landing: phones (no WebGL) ----------
+   The growing cherry is <MobilePlant> (scroll-linked, transform/opacity only). Here: each stage's glass card floats
+   up when it arrives (data-in is set by MobilePlant), and the shine sweep on the ripe cherry. Reduced motion: none. */
+@media (max-width: 47.999rem) and (prefers-reduced-motion: no-preference) {
+  [data-card] { transition: opacity 600ms var(--ease-out), transform 800ms var(--spring); }
+  [data-card-stage][data-in="false"] [data-card] { opacity: 0; transform: translateY(56px) scale(0.97); }
+  .mp-shine { transform-origin: 120px 125px; animation: mp-shine 2.6s ease-in-out infinite; }
+}
+@keyframes mp-shine { 0% { transform: rotate(20deg) translateX(-50px); } 60%, 100% { transform: rotate(20deg) translateX(110px); } }

@@ -6,7 +6,8 @@ import { Logo } from "@/components/logo";
 import { TopCards } from "@/components/landing/droplets";
 import { AuthCta } from "@/components/landing/auth-cta";
 import { CherryStage } from "@/components/landing/cherry-stage";
-import { MobileStageArt } from "@/components/landing/mobile-stage-art";
+import { MobilePlant } from "@/components/landing/mobile-plant";
+import { StageArt } from "@/components/landing/stage-art";
 import { cn } from "@/lib/utils";
 
 // Static page: no API, Supabase or Scrapingdog calls, and no audit results. Each stage shows what the feature does,
@@ -38,11 +39,15 @@ function Chip({ children, tone = "muted" }: { children: React.ReactNode; tone?: 
 
 function Stage({ i, eyebrow, title, children, art }: { i: number; eyebrow: string; title: string; children: React.ReactNode; art?: boolean }) {
   return (
-    <article data-stage={i + 1} className="relative z-20 flex flex-col justify-center py-14 md:min-h-screen md:py-24">
-      {art !== false && <MobileStageArt stage={i} className="mx-auto mb-6 w-48 md:hidden" />}
-      <p className="font-heading text-xs font-medium uppercase tracking-[0.18em] text-primary">{String(i + 1).padStart(2, "0")} · {eyebrow}</p>
-      <h2 className="mt-3 font-serif text-[38px] font-bold leading-[1.04] tracking-[-0.025em] md:text-[52px]">{title}</h2>
-      <div className="mt-5 max-w-xl text-[16px] leading-relaxed text-ink-2">{children}</div>
+    // phones: the text sits in a soft glass card that floats up on arrival (the growing cherry is in the window
+    // above); reduced motion shows the stage's static picture instead of the growing cherry
+    <article data-stage={i + 1} data-card-stage className="relative z-20 flex flex-col justify-center py-14 max-md:motion-safe:min-h-[85svh] md:min-h-screen md:py-24">
+      {art !== false && <StageArt stage={i} className="mx-auto mb-6 hidden h-auto w-48 text-foreground max-md:motion-reduce:block" />}
+      <div data-card className="max-md:motion-safe:glass max-md:motion-safe:rounded-3xl max-md:motion-safe:border max-md:motion-safe:border-border max-md:motion-safe:p-5">
+        <p className="font-heading text-xs font-medium uppercase tracking-[0.18em] text-primary">{String(i + 1).padStart(2, "0")} · {eyebrow}</p>
+        <h2 className="mt-3 font-serif text-[38px] font-bold leading-[1.04] tracking-[-0.025em] md:text-[52px]">{title}</h2>
+        <div className="mt-5 max-w-xl text-[16px] leading-relaxed text-ink-2">{children}</div>
+      </div>
     </article>
   );
 }
@@ -69,10 +74,12 @@ export default function Landing() {
         <div className="pointer-events-none sticky top-0 z-10 -mb-[100svh] hidden h-[100svh] md:block">
           <CherryStage />
         </div>
+        {/* phones: the light, scroll-linked cherry in a sticky glass window (no WebGL); hidden for reduced motion */}
+        <MobilePlant className="glass pointer-events-none sticky top-0 z-30 -mb-[calc(38svh+76px)] h-[calc(38svh+76px)] overflow-hidden rounded-b-[28px] border-b border-border text-foreground md:hidden motion-reduce:hidden" />
 
         {/* HERO: the wordmark, with the seed resting in front of it */}
-        <section data-stage={0} className="relative flex min-h-[100svh] flex-col items-center justify-center px-4 pb-10 pt-24 text-center md:pt-16">
-          <MobileStageArt stage={0} className="relative z-20 mx-auto mb-2 w-32 md:hidden" />
+        <section data-stage={0} className="relative flex min-h-[100svh] flex-col items-center justify-center px-4 pb-10 pt-24 text-center max-md:motion-safe:justify-end max-md:motion-safe:pb-6 md:pt-16">
+          <StageArt stage={0} className="relative z-20 mx-auto mb-2 hidden h-auto w-32 text-foreground max-md:motion-reduce:block" />
           <p className="relative z-20 rounded-full bg-white/35 px-3 py-1 text-xs font-medium text-accent-foreground backdrop-blur-sm dark:bg-white/10">For Amazon.in sellers</p>
           <h1 className="relative z-0 mt-2 select-none font-wordmark text-[24vw] uppercase leading-[0.86] tracking-[-0.01em] text-[var(--wordmark)] md:text-[clamp(96px,17vw,300px)]">
             Cherry

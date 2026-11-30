@@ -127,9 +127,21 @@ class Settings(BaseSettings):
             "google_shopping": 10,
             "google_ai_mode": 10,
             "chatgpt": 10,
-            "scrape": 1,
+            "scrape": 1,  # plain fetch (dynamic=false)
+            "scrape_dynamic": 10,  # JS-rendered fetch (dynamic=true); measured on the account, 2026-12-01
         }
     )
+
+    # Amazon listing guidelines (Fix step RAG). Public, official Amazon pages only; fetched via Scrapingdog.
+    # Probed 2026-12-01: these two returned rule text without a login. Seller Central help pages returned only the
+    # site shell; the "Building your detail page" PDF returned binary only. region: IN rules win over US rules.
+    guideline_sources: list[dict[str, str]] = Field(default_factory=lambda: [
+        {"key": "sell-list", "region": "IN", "url": "https://sell.amazon.in/sell-online/list-your-products?lang=en-IN"},
+        {"key": "aa-start", "region": "IN",
+         "url": "https://www.aboutamazon.in/md/news/small-business/how-to-start-selling-on-amazon"},
+    ])
+    guideline_refresh_days: int = 7  # re-ingest a source at most once a week
+    guideline_top_k: int = 5
 
     # --- frontend origins allowed by CORS (local dev + deployed URL) ---
     cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])

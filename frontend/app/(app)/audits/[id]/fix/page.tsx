@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, ClipboardCopy, Loader2, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { AuditTabs } from "@/components/audit-tabs";
+import { RuleChip } from "@/components/rule-chip";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, accessToken, api, backendUrl } from "@/lib/api";
@@ -142,6 +143,7 @@ export default function FixPage() {
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-heading text-lg font-semibold">Proposed changes</h2>
+                <GuidelineNote fix={fix} />
                 {fix.fix.bullets.length === 0 && (
                   <p className="text-sm text-ink-2">No new bullet could be verified against your product data, so your current bullets stay as they are. Answer the questions below to unlock more.</p>
                 )}
@@ -154,7 +156,7 @@ export default function FixPage() {
                 return (
                   <div key={c.id} id={`change-${c.id}`} className={cn("rounded-xl border glass-card p-4", on ? "border-success/40" : "border-border")}>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-medium">{c.label}</span>
+                      <span className="flex flex-wrap items-center gap-2 text-sm font-medium">{c.label}<RuleChip change={c} rules={fix.guidelines?.rules ?? []} /></span>
                       <button onClick={() => toggle(c)}
                               className={cn("inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium",
                                 on ? "bg-success-bg text-success" : "bg-muted text-ink-2 hover:text-foreground")}>
@@ -325,6 +327,26 @@ function FixError({ message, details }: { message: string; details: { model: str
       {open && (
         <ul className="mt-2 space-y-0.5 text-xs text-ink-2">
           {details.map((d) => <li key={d.model}><span className="font-mono">{d.model}</span>: {d.status}</li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Which Amazon rules the rewrite used, what code changed to obey them, or that none were loaded. */
+function GuidelineNote({ fix }: { fix: FixResult }) {
+  const g = fix.guidelines;
+  if (!g) return null;
+  if (g.status === "not_loaded") {
+    return <p className="mt-1 text-xs text-muted-foreground">{g.note ?? "Amazon guidelines not loaded."}</p>;
+  }
+  return (
+    <div className="mt-1 text-xs text-ink-2">
+      Checked against {g.rules.length} official Amazon rule section{g.rules.length === 1 ? "" : "s"}
+      {g.parsed_rules.length > 0 && <> ({g.parsed_rules.map((r) => r.key.replaceAll("_", " ")).join(", ")})</>}.
+      {g.rule_fixes.length > 0 && (
+        <ul className="mt-1 list-disc pl-5">
+          {g.rule_fixes.map((f, i) => <li key={i}>{f.field.replace("bullet:", "Bullet ")}: {f.action} <span className="font-mono text-[10px] text-muted-foreground">({f.rule_id})</span></li>)}
         </ul>
       )}
     </div>

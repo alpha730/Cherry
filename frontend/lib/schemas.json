@@ -1074,13 +1074,34 @@
         "after": {
           "title": "After",
           "type": "string"
+        },
+        "rule_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Rule Ids",
+          "type": "array"
+        },
+        "rule_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Rule Note"
         }
       },
       "required": [
         "id",
         "label",
         "before",
-        "after"
+        "after",
+        "rule_ids",
+        "rule_note"
       ],
       "title": "FixChange",
       "type": "object"
@@ -1276,6 +1297,17 @@
           "title": "Search Match",
           "type": "array"
         },
+        "guidelines": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GuidelinesUsed"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "missed_searches": {
           "default": 0,
           "title": "Missed Searches",
@@ -1336,6 +1368,7 @@
         "decisions",
         "headline",
         "search_match",
+        "guidelines",
         "missed_searches",
         "missed_matched_before",
         "missed_matched_after",
@@ -1345,6 +1378,143 @@
         "accepted_text"
       ],
       "title": "FixResult",
+      "type": "object"
+    },
+    "GuidelineRule": {
+      "description": "One retrieved chunk of a public, official Amazon page (fetched via Scrapingdog).",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "region": {
+          "enum": [
+            "IN",
+            "US"
+          ],
+          "title": "Region",
+          "type": "string"
+        },
+        "heading": {
+          "title": "Heading",
+          "type": "string"
+        },
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "source_url": {
+          "title": "Source Url",
+          "type": "string"
+        },
+        "source_title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Title"
+        },
+        "fetched_at": {
+          "title": "Fetched At",
+          "type": "string"
+        },
+        "us_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Us Note"
+        }
+      },
+      "required": [
+        "id",
+        "region",
+        "heading",
+        "body",
+        "source_url",
+        "source_title",
+        "fetched_at",
+        "us_note"
+      ],
+      "title": "GuidelineRule",
+      "type": "object"
+    },
+    "GuidelinesUsed": {
+      "properties": {
+        "status": {
+          "enum": [
+            "loaded",
+            "not_loaded"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "query": {
+          "default": "",
+          "title": "Query",
+          "type": "string"
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/GuidelineRule"
+          },
+          "title": "Rules",
+          "type": "array"
+        },
+        "parsed_rules": {
+          "items": {
+            "$ref": "#/$defs/ParsedRule"
+          },
+          "title": "Parsed Rules",
+          "type": "array"
+        },
+        "rule_fixes": {
+          "items": {
+            "$ref": "#/$defs/RuleFix"
+          },
+          "title": "Rule Fixes",
+          "type": "array"
+        },
+        "dropped_citations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Dropped Citations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "status",
+        "note",
+        "query",
+        "rules",
+        "parsed_rules",
+        "rule_fixes",
+        "dropped_citations"
+      ],
+      "title": "GuidelinesUsed",
       "type": "object"
     },
     "Headline": {
@@ -1845,6 +2015,78 @@
         "exhausted_until"
       ],
       "title": "ModelQuota",
+      "type": "object"
+    },
+    "ParsedRule": {
+      "description": "A hard rule parsed from guideline text (never hardcoded), e.g. title_max_chars = 200.",
+      "properties": {
+        "key": {
+          "enum": [
+            "title_max_chars",
+            "bullet_max_chars",
+            "bullet_max_count",
+            "description_max_chars",
+            "no_all_caps",
+            "banned_words"
+          ],
+          "title": "Key",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          ],
+          "title": "Value"
+        },
+        "region": {
+          "enum": [
+            "IN",
+            "US"
+          ],
+          "title": "Region",
+          "type": "string"
+        },
+        "chunk_id": {
+          "title": "Chunk Id",
+          "type": "string"
+        },
+        "evidence": {
+          "title": "Evidence",
+          "type": "string"
+        },
+        "us_note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Us Note"
+        }
+      },
+      "required": [
+        "key",
+        "value",
+        "region",
+        "chunk_id",
+        "evidence",
+        "us_note"
+      ],
+      "title": "ParsedRule",
       "type": "object"
     },
     "Persona": {
@@ -2847,6 +3089,35 @@
         "shortlist_votes"
       ],
       "title": "RerunDecision",
+      "type": "object"
+    },
+    "RuleFix": {
+      "description": "A change code made so the rewrite obeys a parsed rule.",
+      "properties": {
+        "field": {
+          "title": "Field",
+          "type": "string"
+        },
+        "rule_id": {
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "rule": {
+          "title": "Rule",
+          "type": "string"
+        },
+        "action": {
+          "title": "Action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "rule_id",
+        "rule",
+        "action"
+      ],
+      "title": "RuleFix",
       "type": "object"
     },
     "ScoreRates": {

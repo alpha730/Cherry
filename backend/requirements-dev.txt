@@ -2,3 +2,4 @@
 pytest>=8.3
 pytest-asyncio>=0.24
 playwright>=1.49  # Phase 4 screen checks (headless Chrome)
+psycopg[binary]>=3.2  # tests/test_guidelines_pg.py: real Postgres full-text search (optional, needs CHERRY_TEST_PG_DSN)

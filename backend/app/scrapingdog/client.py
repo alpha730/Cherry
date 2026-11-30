@@ -24,6 +24,14 @@ log = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------- errors
+def credits_for(api: Api, params: dict) -> int:
+    """Credits a successful call costs. The web-scraping API charges more for JS rendering (dynamic=true)."""
+    table = get_settings().scrapingdog_credits
+    if api == "scrape" and str(params.get("dynamic", "")).lower() == "true":
+        return table.get("scrape_dynamic", 10)
+    return table.get(api, 0)
+
+
 class ScrapingdogError(RuntimeError):
     def __init__(self, api: str, message: str, status: int | None = None):
         super().__init__(f"{api}: {message}")
@@ -193,7 +201,7 @@ class ScrapingdogClient:
             except httpx.HTTPError as e:
                 last_err = ScrapingdogHTTPError(api, f"{type(e).__name__}")
             else:
-                credits = s.scrapingdog_credits.get(api, 0)
+                credits = credits_for(api, public)
                 call_id = await self._log(CallRecord(api, public, key, False, credits, _ms(t0), status, None, audit_id, user_id))
                 try:
                     await self.store.cache_put(key, api, public, data)

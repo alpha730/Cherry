@@ -75,7 +75,7 @@ export default function Landing() {
           <CherryStage />
         </div>
         {/* phones: the light, scroll-linked cherry in a sticky glass window (no WebGL); hidden for reduced motion */}
-        <MobilePlant className="glass pointer-events-none sticky top-0 z-30 -mb-[calc(38svh+76px)] h-[calc(38svh+76px)] overflow-hidden rounded-b-[28px] border-b border-border text-foreground md:hidden motion-reduce:hidden" />
+        <MobilePlant className="glass pointer-events-none sticky top-0 z-30 -mb-[calc(24svh+76px)] h-[calc(24svh+76px)] overflow-hidden rounded-b-[28px] border-b border-border text-foreground md:hidden motion-reduce:hidden" />
 
         {/* HERO: the wordmark, with the seed resting in front of it */}
         <section data-stage={0} className="relative flex min-h-[100svh] flex-col items-center justify-center px-4 pb-10 pt-24 text-center max-md:motion-safe:justify-end max-md:motion-safe:pb-6 md:pt-16">

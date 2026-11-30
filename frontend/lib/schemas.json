@@ -68,6 +68,12 @@
     },
     "TrailOut": {
       "$ref": "#/$defs/TrailOut"
+    },
+    "FixResult": {
+      "$ref": "#/$defs/FixResult"
+    },
+    "FixAccept": {
+      "$ref": "#/$defs/FixAccept"
     }
   },
   "additionalProperties": false,
@@ -118,6 +124,39 @@
         "link",
         "source"
       ]
+    },
+    "AdviceCard": {
+      "properties": {
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "fixable_by": {
+          "enum": [
+            "listing",
+            "business",
+            "ads"
+          ],
+          "title": "Fixable By",
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "title",
+        "body",
+        "fixable_by"
+      ],
+      "title": "AdviceCard",
+      "type": "object"
     },
     "AgentResult": {
       "properties": {
@@ -625,6 +664,47 @@
       "title": "Badges",
       "type": "object"
     },
+    "Claim": {
+      "properties": {
+        "location": {
+          "title": "Location",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "quote": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Quote"
+        },
+        "supported": {
+          "title": "Supported",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "location",
+        "text",
+        "source",
+        "quote",
+        "supported"
+      ],
+      "title": "Claim",
+      "type": "object"
+    },
     "CustomerReview": {
       "properties": {
         "customer_name": {
@@ -868,6 +948,244 @@
       "title": "EvidenceRow",
       "type": "object"
     },
+    "FixAccept": {
+      "properties": {
+        "accepted": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Accepted",
+          "type": "array"
+        }
+      },
+      "required": [
+        "accepted"
+      ],
+      "title": "FixAccept",
+      "type": "object"
+    },
+    "FixAttribute": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "value",
+        "source"
+      ],
+      "title": "FixAttribute",
+      "type": "object"
+    },
+    "FixChange": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "before": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Before"
+        },
+        "after": {
+          "title": "After",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "before",
+        "after"
+      ],
+      "title": "FixChange",
+      "type": "object"
+    },
+    "FixResult": {
+      "properties": {
+        "audit_id": {
+          "title": "Audit Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "running",
+            "done",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        },
+        "original_title": {
+          "title": "Original Title",
+          "type": "string"
+        },
+        "original_bullets": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Original Bullets",
+          "type": "array"
+        },
+        "fix": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ListingFix"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/FixChange"
+          },
+          "title": "Changes",
+          "type": "array"
+        },
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScoreRates"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScoreRates"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "control": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ScoreRates"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "held_out_before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SplitRates"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "held_out_after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SplitRates"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "held_out_control": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SplitRates"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "decisions": {
+          "items": {
+            "$ref": "#/$defs/RerunDecision"
+          },
+          "title": "Decisions",
+          "type": "array"
+        },
+        "accepted_changes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Accepted Changes",
+          "type": "array"
+        },
+        "accepted_text": {
+          "default": "",
+          "title": "Accepted Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "audit_id",
+        "status",
+        "error",
+        "original_title",
+        "original_bullets",
+        "fix",
+        "changes",
+        "before",
+        "after",
+        "control",
+        "held_out_before",
+        "held_out_after",
+        "held_out_control",
+        "decisions",
+        "accepted_changes",
+        "accepted_text"
+      ],
+      "title": "FixResult",
+      "type": "object"
+    },
     "HealthScrapingdog": {
       "properties": {
         "asin": {
@@ -964,11 +1282,11 @@
           "type": "array"
         },
         "attributes": {
-          "additionalProperties": {
-            "type": "string"
+          "items": {
+            "$ref": "#/$defs/FixAttribute"
           },
           "title": "Attributes",
-          "type": "object"
+          "type": "array"
         },
         "search_terms": {
           "items": {
@@ -979,14 +1297,14 @@
         },
         "advice": {
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/AdviceCard"
           },
           "title": "Advice",
           "type": "array"
         },
         "removed_claims": {
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/RemovedClaim"
           },
           "title": "Removed Claims",
           "type": "array"
@@ -997,6 +1315,13 @@
           },
           "title": "Questions For Seller",
           "type": "array"
+        },
+        "claims": {
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "title": "Claims",
+          "type": "array"
         }
       },
       "required": [
@@ -1006,7 +1331,8 @@
         "search_terms",
         "advice",
         "removed_claims",
-        "questions_for_seller"
+        "questions_for_seller",
+        "claims"
       ],
       "title": "ListingFix",
       "type": "object"
@@ -1913,6 +2239,119 @@
       "title": "Reason",
       "type": "object"
     },
+    "RemovedClaim": {
+      "properties": {
+        "location": {
+          "title": "Location",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "why": {
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "location",
+        "text",
+        "why"
+      ],
+      "title": "RemovedClaim",
+      "type": "object"
+    },
+    "RerunDecision": {
+      "properties": {
+        "persona_id": {
+          "title": "Persona Id",
+          "type": "string"
+        },
+        "split": {
+          "enum": [
+            "train",
+            "held_out"
+          ],
+          "title": "Split",
+          "type": "string"
+        },
+        "mode": {
+          "enum": [
+            "fixed",
+            "control"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "pick_asin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pick Asin"
+        },
+        "top3": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Top3",
+          "type": "array"
+        },
+        "picked_seller": {
+          "default": false,
+          "title": "Picked Seller",
+          "type": "boolean"
+        },
+        "shortlisted_seller": {
+          "default": false,
+          "title": "Shortlisted Seller",
+          "type": "boolean"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reason"
+        },
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error"
+        }
+      },
+      "required": [
+        "persona_id",
+        "split",
+        "mode",
+        "pick_asin",
+        "top3",
+        "picked_seller",
+        "shortlisted_seller",
+        "reason",
+        "error"
+      ],
+      "title": "RerunDecision",
+      "type": "object"
+    },
     "ScoreRates": {
       "properties": {
         "discovery": {
@@ -2293,6 +2732,39 @@
         "product_id"
       ],
       "title": "ShoppingResult",
+      "type": "object"
+    },
+    "SplitRates": {
+      "properties": {
+        "n": {
+          "title": "N",
+          "type": "integer"
+        },
+        "shortlist": {
+          "title": "Shortlist",
+          "type": "number"
+        },
+        "pick": {
+          "title": "Pick",
+          "type": "number"
+        },
+        "shortlisted_n": {
+          "title": "Shortlisted N",
+          "type": "integer"
+        },
+        "picked_n": {
+          "title": "Picked N",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "n",
+        "shortlist",
+        "pick",
+        "shortlisted_n",
+        "picked_n"
+      ],
+      "title": "SplitRates",
       "type": "object"
     },
     "TrackedProductCreate": {

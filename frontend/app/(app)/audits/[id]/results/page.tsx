@@ -79,7 +79,7 @@ export default function ResultsPage() {
           </p>
         )}
         <div className="grid gap-4 md:grid-cols-3">
-          {r.verdict?.reasons.map((x, i) => <ReasonCard key={i} reason={x} rows={rows} n={s.n_agents} />)}
+          {r.verdict?.reasons.map((x, i) => <ReasonCard key={i} reason={x} rows={rows} n={s.n_agents} auditId={id} />)}
         </div>
         {!!r.verdict?.dropped_reasons.length && (
           <p className="mt-2 text-xs text-muted-foreground">
@@ -186,7 +186,7 @@ function Funnel({ s, chatgptUnavailable, chatgptError }: { s: ScoreRates; chatgp
   );
 }
 
-function ReasonCard({ reason, rows, n }: { reason: Reason; rows: Record<string, EvidenceRow>; n: number }) {
+function ReasonCard({ reason, rows, n, auditId }: { reason: Reason; rows: Record<string, EvidenceRow>; n: number; auditId: string }) {
   const tag = TAG[reason.fixable_by];
   return (
     <div className="flex flex-col rounded-xl border border-border bg-card p-4">
@@ -200,6 +200,9 @@ function ReasonCard({ reason, rows, n }: { reason: Reason; rows: Record<string, 
           </li>
         ))}
       </ul>
+      {reason.fixable_by === "listing" && (
+        <a href={`/audits/${auditId}/fix`} className="mt-3 text-xs font-medium text-primary hover:underline">See the fix for this →</a>
+      )}
     </div>
   );
 }

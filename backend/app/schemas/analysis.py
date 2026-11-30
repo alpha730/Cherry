@@ -117,14 +117,93 @@ class PickProduct(BaseModel):
     picked_by: list[str] = Field(default_factory=list)
 
 
+# ---------------------------------------------------------------- Phase 3: fix + proof
+class FixAttribute(BaseModel):
+    name: str
+    value: str
+    source: str  # "product_information:<key>" | "bullets" | "title" | "description" | "usp"
+
+
+class Claim(BaseModel):
+    location: str  # "title" | "bullet:<i>"
+    text: str
+    source: str  # snapshot field or "usp" or "none"
+    quote: str | None = None
+    supported: bool
+
+
+class RemovedClaim(BaseModel):
+    location: str
+    text: str
+    why: str
+
+
+class AdviceCard(BaseModel):
+    key: str  # evidence row key
+    title: str
+    body: str
+    fixable_by: FixableBy
+
+
 class ListingFix(BaseModel):
     title: str
     bullets: list[str]
-    attributes: dict[str, str]
-    search_terms: list[str]
-    advice: list[str]
-    removed_claims: list[str]
-    questions_for_seller: list[str]
+    attributes: list[FixAttribute] = Field(default_factory=list)
+    search_terms: list[str] = Field(default_factory=list)
+    advice: list[AdviceCard] = Field(default_factory=list)
+    removed_claims: list[RemovedClaim] = Field(default_factory=list)
+    questions_for_seller: list[str] = Field(default_factory=list)
+    claims: list[Claim] = Field(default_factory=list)
+
+
+class FixChange(BaseModel):
+    id: str  # "title" | "bullet:<i>" | "attr:<name>" | "search_terms"
+    label: str
+    before: str | None = None
+    after: str
+
+
+class RerunDecision(BaseModel):
+    persona_id: str
+    split: Literal["train", "held_out"]
+    mode: Literal["fixed", "control"]  # fixed listing vs original listing, identical setup
+    pick_asin: str | None = None
+    top3: list[str] = Field(default_factory=list)
+    picked_seller: bool = False
+    shortlisted_seller: bool = False
+    reason: str | None = None
+    error: str | None = None
+
+
+class SplitRates(BaseModel):
+    n: int
+    shortlist: float
+    pick: float
+    shortlisted_n: int
+    picked_n: int
+
+
+class FixResult(BaseModel):
+    audit_id: str
+    status: Literal["running", "done", "failed"]
+    error: str | None = None
+    original_title: str
+    original_bullets: list[str]
+    fix: ListingFix | None = None
+    changes: list[FixChange] = Field(default_factory=list)
+    before: ScoreRates | None = None  # live
+    after: ScoreRates | None = None  # projected: S, P from re-run with the FIXED listing; D, R live
+    control: ScoreRates | None = None  # same re-run setup with the ORIGINAL listing
+    held_out_before: SplitRates | None = None  # live, held-out personas only
+    held_out_after: SplitRates | None = None  # projected, held-out personas only (headline)
+    held_out_control: SplitRates | None = None
+    decisions: list[RerunDecision] = Field(default_factory=list)
+    accepted_changes: list[str] = Field(default_factory=list)
+    accepted_text: str = ""
+
+
+class FixAccept(BaseModel):
+    accepted: list[str]
 
 
 # ---------------- LLM output contracts (strict) ----------------
@@ -142,6 +221,31 @@ class VerdictReasonLLM(_Strict):
 
 class VerdictOutput(_Strict):
     reasons: list[VerdictReasonLLM]
+
+
+class FixAttributeLLM(_Strict):
+    name: str
+    value: str
+    source: str
+
+
+class FixerOutput(_Strict):
+    title: str
+    bullets: list[str]
+    attributes: list[FixAttributeLLM]
+    search_terms: list[str]
+    questions_for_seller: list[str]
+
+
+class ClaimLLM(_Strict):
+    location: str
+    text: str
+    source: str
+    quote: str
+
+
+class VerifierOutput(_Strict):
+    claims: list[ClaimLLM]
 
 
 class MentionOutput(_Strict):

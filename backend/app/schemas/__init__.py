@@ -11,7 +11,7 @@ from app.schemas.agent import (
     ShortlistItem,
     ShortlistOutput,
 )
-from app.schemas.analysis import Evidence, ListingFix, RealAICheck, Reason, ScoreRates, Verdict
+from app.schemas.analysis import Evidence, FixAccept, FixResult, ListingFix, RealAICheck, Reason, ScoreRates, Verdict
 from app.schemas.api import (
     AgentRunOut,
     AuditDetail,
@@ -41,5 +41,5 @@ FRONTEND_MODELS = [
     ProductSnapshot, ListingChecks, SearchResult, ShoppingResult, Persona, AgentStep, AgentResult,
     RealAICheck, Verdict, ScoreRates, ListingFix, TrackedProductCreate, TrackedProductOut,
     AuditCreate, AuditOut, HealthScrapingdog, AgentRunOut, AuditDetail, MarketContext,
-    AuditResults, RealAIOut, TrailOut,
+    AuditResults, RealAIOut, TrailOut, FixResult, FixAccept,
 ]

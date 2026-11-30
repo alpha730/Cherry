@@ -2,6 +2,9 @@
 export type {
   AgentResult,
   AuditResults,
+  FixChange,
+  FixResult,
+  SplitRates,
   EngineStatus,
   EvidenceRow,
   PickProduct,

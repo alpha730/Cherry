@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import audits, health, products
+from app.api import audits, fix, health, products
 from app.core.config import get_settings
 from app.core.logging import setup_logging
 from app.llm.router import get_router
@@ -33,3 +33,4 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(products.router)
 app.include_router(audits.router)
+app.include_router(fix.router)

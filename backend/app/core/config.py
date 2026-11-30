@@ -134,6 +134,7 @@ class Settings(BaseSettings):
     # --- Buyer agents (Phase 1): code runs data steps, LLM makes exactly 2 calls per agent
     agent_shortlist_max: int = 5
     agent_query_max_words: int = 8
+    claim_min_coverage: float = 0.8  # share of a claim's content words that must be in its source quote
     # mention detection (product-level): ASIN/link, or brand + distinctive model words in one sentence.
     # share of distinctive model words present next to the brand:
     mention_fuzzy_high: float = 0.5  # >= high: product mentioned (brand_model)

@@ -10,6 +10,7 @@ export function AuditTabs({ id, ready = true }: { id: string; ready?: boolean })
     { href: `/audits/${id}`, label: "Live audit" },
     { href: `/audits/${id}/results`, label: "Results" },
     { href: `/audits/${id}/real-ai`, label: "Real AI says" },
+    { href: `/audits/${id}/fix`, label: "Fix" },
   ];
   return (
     <nav className="mb-6 flex gap-1 border-b border-border">

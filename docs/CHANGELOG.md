@@ -2,6 +2,15 @@
 
 Schema, contract and architecture changes. Newest first.
 
+## 2026-11-30 — Phase 3 (fix + proof)
+- **Fixer** (route `fixer`): title, 5 bullets, attributes only for specs ≥2 winners state and the seller lacks (value must literally occur in the claimed source, else a question), search terms from lost train queries. Winners' titles/bullets are reference only.
+- **Claim verifier** (route `claim_verifier`, Groq — different provider from the fixer): atomic claims → source + quote. A claim is supported only if ONE field of the seller's own data (title, a bullet, a spec line, a description/USP sentence) — or the verifier's quote, if it really occurs in the source — covers ≥80% of its content words and every number (`claim_min_coverage`). Unsupported → one fixer re-ask without them → re-verify → still unsupported: cut from the title / whole bullet dropped (no half sentences). All logged in `removed_claims`.
+- **Banned words in code**: competitor brands (from fetched competitor products), superlatives/rankings, health claims, and safety wording (safe/safely/safety/shock-proof/risk-free/protect) unless the exact phrase is already in the seller's data (e.g. "Safety Lock").
+- **Advice cards** in code from seller_behind business/ads evidence rows; the fixer never changes price.
+- **Re-run with a control**: every completed agent decides between its OWN top 3 (stored snapshots, no Scrapingdog calls) and the seller listing — once FIXED, once ORIGINAL (control), identical prompt/order. S, P recomputed; D, R kept live ("updates after you publish"). Held-out rates stored separately (headline). `agent_runs` phase=after; full result in `fixes.data` (`FixResult`), projected score in `fixes.projected_score`.
+- Endpoints: `POST/GET /audits/{id}/fix`, `POST /audits/{id}/fix/accept`, `GET /audits/{id}/fix/stream` (SSE `fix_step`, `fix_ready`, `rerun_step`, `rerun_done`, `fix_failed`). Copy text (`accepted_text`) is built server-side from accepted changes only.
+- Fix screen: generate + live progress, per-change diff with accept/reject, needs-confirmation panel, advice cards, live vs projected vs control rates, held-out headline, copy button; "See the fix" link from listing reasons.
+
 ## 2026-11-30 — Phase 2 decisions + live-screen fixes
 - **Mention = the seller's product**: ASIN/link, or brand + distinctive model words (share ≥ `mention_fuzzy_high`) in one sentence; brand + some model words → one LLM confirmation (quote compared ignoring markdown). Brand alone → `brand_mentioned` ("your brand appears, but not this product"), **not counted in R**. `ScoreRates.real_ai_brand_only` added.
 - **`seller_behind`** on evidence rows, gaps in config: price > 5% above the candidates' median, rating ≥ 0.2 lower, reviews < 50% of the winners' median, a spec stated by ≥ 2 winners. Other rows (discovery, title, images, A+, Amazon's Choice, Prime, ads, market) use "seller lacks what > 50% of winners have" (`gap_majority_share`). The verdict sees and may cite **only** seller_behind rows; none → "No clear listing weakness found; buyers chose competitors on brand or preference."

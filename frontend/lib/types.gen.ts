@@ -149,10 +149,27 @@ export type RealAiAnswers = number;
 export type RealAiBrandOnly = number;
 export type Title4 = string;
 export type Bullets1 = string[];
+export type Name1 = string;
+export type Value1 = string;
+export type Source3 = string;
+export type Attributes = FixAttribute[];
 export type SearchTerms = string[];
-export type Advice = string[];
-export type RemovedClaims = string[];
+export type Key1 = string;
+export type Title5 = string;
+export type Body = string;
+export type FixableBy2 = "listing" | "business" | "ads";
+export type Advice = AdviceCard[];
+export type Location = string;
+export type Text = string;
+export type Why1 = string;
+export type RemovedClaims = RemovedClaim[];
 export type QuestionsForSeller = string[];
+export type Location1 = string;
+export type Text1 = string;
+export type Source4 = string;
+export type Quote = string | null;
+export type Supported = boolean;
+export type Claims = Claim[];
 export type Link1 = string;
 export type TargetBuyer = string | null;
 export type PriceMin = number | null;
@@ -176,7 +193,7 @@ export type TrackedProductId = string;
 export type Id1 = string;
 export type TrackedProductId1 = string;
 export type Asin3 = string | null;
-export type Title5 = string | null;
+export type Title6 = string | null;
 export type MainImage1 = string | null;
 export type Status = "running" | "done" | "failed";
 export type CreatedAt1 = string;
@@ -184,7 +201,7 @@ export type FinishedAt = string | null;
 export type CreditsUsed = number;
 export type Error1 = string | null;
 export type Asin4 = string;
-export type Title6 = string;
+export type Title7 = string;
 export type Cached = boolean;
 export type Credits = number;
 export type LatencyMs = number;
@@ -219,7 +236,7 @@ export type Answered = number;
 export type Error3 = string | null;
 export type Engines = EngineStatus[];
 export type Asin5 = string;
-export type Title7 = string;
+export type Title8 = string;
 export type Price3 = number | null;
 export type Rating3 = number | null;
 export type ReviewCount1 = number | null;
@@ -248,6 +265,34 @@ export type Status2 = number | null;
 export type CalledAt = string;
 export type DataFetchedAt = string | null;
 export type Calls = TrailCall[];
+export type AuditId = string;
+export type Status3 = "running" | "done" | "failed";
+export type Error4 = string | null;
+export type OriginalTitle = string;
+export type OriginalBullets = string[];
+export type Id3 = string;
+export type Label1 = string;
+export type Before = string | null;
+export type After = string;
+export type Changes = FixChange[];
+export type N = number;
+export type Shortlist1 = number;
+export type Pick1 = number;
+export type ShortlistedN1 = number;
+export type PickedN1 = number;
+export type PersonaId6 = string;
+export type Split1 = "train" | "held_out";
+export type Mode = "fixed" | "control";
+export type PickAsin2 = string | null;
+export type Top31 = string[];
+export type PickedSeller = boolean;
+export type ShortlistedSeller = boolean;
+export type Reason3 = string | null;
+export type Error5 = string | null;
+export type Decisions = RerunDecision[];
+export type AcceptedChanges = string[];
+export type AcceptedText = string;
+export type Accepted = string[];
 
 export interface CherrySchemas {
   ProductSnapshot?: ProductSnapshot;
@@ -272,6 +317,8 @@ export interface CherrySchemas {
   AuditResults?: AuditResults;
   RealAIOut?: RealAIOut;
   TrailOut?: TrailOut;
+  FixResult?: FixResult;
+  FixAccept?: FixAccept;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
@@ -566,9 +613,46 @@ export interface ListingFix {
   advice: Advice;
   removed_claims: RemovedClaims;
   questions_for_seller: QuestionsForSeller;
+  claims: Claims;
 }
-export interface Attributes {
-  [k: string]: string;
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "FixAttribute".
+ */
+export interface FixAttribute {
+  name: Name1;
+  value: Value1;
+  source: Source3;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "AdviceCard".
+ */
+export interface AdviceCard {
+  key: Key1;
+  title: Title5;
+  body: Body;
+  fixable_by: FixableBy2;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "RemovedClaim".
+ */
+export interface RemovedClaim {
+  location: Location;
+  text: Text;
+  why: Why1;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "Claim".
+ */
+export interface Claim {
+  location: Location1;
+  text: Text1;
+  source: Source4;
+  quote: Quote;
+  supported: Supported;
 }
 /**
  * This interface was referenced by `CherrySchemas`'s JSON-Schema
@@ -615,7 +699,7 @@ export interface AuditOut {
   id: Id1;
   tracked_product_id: TrackedProductId1;
   asin: Asin3;
-  title: Title5;
+  title: Title6;
   main_image: MainImage1;
   status: Status;
   created_at: CreatedAt1;
@@ -629,7 +713,7 @@ export interface AuditOut {
  */
 export interface HealthScrapingdog {
   asin: Asin4;
-  title: Title6;
+  title: Title7;
   cached: Cached;
   credits: Credits;
   latency_ms: LatencyMs;
@@ -722,7 +806,7 @@ export interface EngineStatus {
  */
 export interface PickProduct {
   asin: Asin5;
-  title: Title7;
+  title: Title8;
   price: Price3;
   rating: Rating3;
   review_count: ReviewCount1;
@@ -770,4 +854,69 @@ export interface TrailCall {
 }
 export interface Params {
   [k: string]: unknown;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "FixResult".
+ */
+export interface FixResult {
+  audit_id: AuditId;
+  status: Status3;
+  error: Error4;
+  original_title: OriginalTitle;
+  original_bullets: OriginalBullets;
+  fix: ListingFix | null;
+  changes: Changes;
+  before: ScoreRates | null;
+  after: ScoreRates | null;
+  control: ScoreRates | null;
+  held_out_before: SplitRates | null;
+  held_out_after: SplitRates | null;
+  held_out_control: SplitRates | null;
+  decisions: Decisions;
+  accepted_changes: AcceptedChanges;
+  accepted_text: AcceptedText;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "FixChange".
+ */
+export interface FixChange {
+  id: Id3;
+  label: Label1;
+  before: Before;
+  after: After;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "SplitRates".
+ */
+export interface SplitRates {
+  n: N;
+  shortlist: Shortlist1;
+  pick: Pick1;
+  shortlisted_n: ShortlistedN1;
+  picked_n: PickedN1;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "RerunDecision".
+ */
+export interface RerunDecision {
+  persona_id: PersonaId6;
+  split: Split1;
+  mode: Mode;
+  pick_asin: PickAsin2;
+  top3: Top31;
+  picked_seller: PickedSeller;
+  shortlisted_seller: ShortlistedSeller;
+  reason: Reason3;
+  error: Error5;
+}
+/**
+ * This interface was referenced by `CherrySchemas`'s JSON-Schema
+ * via the `definition` "FixAccept".
+ */
+export interface FixAccept {
+  accepted: Accepted;
 }

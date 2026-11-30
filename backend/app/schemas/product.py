@@ -112,6 +112,7 @@ class CompactRecord(BaseModel):
     badges: list[str] = Field(default_factory=list)
     organic_position: int | None = None
     key_bullets: list[str] = Field(default_factory=list)
+    specs: dict[str, str] | None = None  # only in Phase 3 re-run decisions (same for control and fixed)
 
 
 class MarketContext(BaseModel):

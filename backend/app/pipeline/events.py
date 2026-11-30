@@ -28,7 +28,7 @@ class AuditChannel:
         self.history.append(ev)
         for q in list(self.subscribers):
             q.put_nowait(ev)
-        if name in ("audit_done", "audit_failed"):
+        if name in ("audit_done", "audit_failed", "rerun_done", "fix_failed"):
             self.done = True
             for q in list(self.subscribers):
                 q.put_nowait(None)

@@ -145,6 +145,10 @@ npm run dev                     # http://localhost:3000
 Useful scripts (all in `backend/scripts/`): `verify_apis.py` (confirms real API field names),
 `credits.py` (remaining Scrapingdog credits), `check_phase0.py` … `check_phase4.py` (acceptance checks on live data).
 
+## Deploy
+
+Backend on Railway (or Render), frontend on Vercel, Supabase as is: step by step in [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ## How AI coding tools were used
 
 Cherry was built with **Claude Code** (Anthropic's coding agent) working from the written specs in `specs/`, phase by

@@ -7,7 +7,7 @@
    then Resend's own record of that email is read back.
 3. Usage limit: a throwaway e2e-test- user at the free-plan limit gets HTTP 402 with a clear message (user deleted after).
 4. eval/results.md has real numbers for every metric.
-5. Screens (headless Edge via Playwright): loading, empty, error and phone width (390 px, no horizontal scroll).
+5. Screens (headless Chrome via Playwright): loading, empty, error and phone width (390 px, no horizontal scroll).
    Every request that is not localhost or the Supabase project is blocked, so the browser fetches nothing from Amazon.
 """
 import argparse
@@ -56,38 +56,25 @@ async def sign_in(email: str, create: bool = False) -> tuple[str, str, str]:
     return uid, pw, (await c.auth.sign_in_with_password({"email": email, "password": pw})).session.access_token
 
 
-async def resend_account_email() -> str | None:
-    """Resend's free test sender only delivers to the account owner. Resend names that address when a send to any
-    other recipient is refused (403, nothing is sent), so it is read from that refusal."""
-    s = get_settings()
-    async with httpx.AsyncClient(timeout=30) as h:
-        r = await h.post(f"{s.resend_base_url}/emails", headers={"Authorization": f"Bearer {s.resend_api_key}"},
-                         json={"from": s.resend_from, "to": ["probe@example.com"], "subject": "probe", "text": "probe"})
-    if r.status_code in (200, 201):
-        return None  # the account can send anywhere (verified domain); no owner restriction to read
-    m = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", r.text.replace("probe@example.com", ""))
-    return m.group(0) if m else None
-
-
 def mask_email(e: str) -> str:
     name, _, dom = e.partition("@")
     return f"{name[:2]}***@{dom}"
 
 
 # ------------------------------------------------------------------------------------------- API
-async def api_checks(backend: str, asin: str) -> None:
+async def api_checks(backend: str, asin: str, alert_email: str) -> None:
     s = get_settings()
     db = await get_service_client()
     _, _, token = await sign_in(EVAL_EMAIL)
     H = {"Authorization": f"Bearer {token}"}
-    async with httpx.AsyncClient(base_url=backend, timeout=60) as h:
+    async with httpx.AsyncClient(base_url=backend, timeout=180) as h:
         tp = next((p for p in (await h.get("/products", headers=H)).json() if p["asin"] == asin), None)
         if not tp:
             rec("Watchdog run-now", False, f"{asin} is not tracked by the eval user")
             return
         pid = tp["id"]
-        email = await resend_account_email()
-        print("   alert email (Resend account owner):", mask_email(email) if email else None)
+        email = alert_email  # given by the user (their Resend account email); never invented
+        print("   alert email:", mask_email(email))
         cap = 300  # two daily checks today on a product that already had a full audit today
         w = await h.post(f"/products/{pid}/watch", headers=H,
                          json={"enabled": True, "cadence": "daily", "alert_email": email, "daily_credit_cap": cap})
@@ -112,7 +99,22 @@ async def api_checks(backend: str, asin: str) -> None:
         # ---- alert with a lowered threshold (in-process, same code path the scheduler uses)
         from app.jobs import watchdog
         s.alert_score_points = 0.0
-        out = await watchdog.run_daily(pid)
+        # exactly ONE real email in this test: the first alert is sent, any further ones are recorded as skipped
+        real_send, sends = watchdog.send_alert, []
+
+        async def one_email(db_, **kw):
+            if sends:
+                row = {k: kw[k] for k in ("user_id", "tracked_product_id", "audit_id", "kind", "message", "email")}
+                row |= {"status": "skipped", "error": "acceptance test sends one email only"}
+                await db_.table("alerts").insert(row).execute()
+                return row
+            sends.append(kw["kind"])
+            return await real_send(db_, **kw)
+        watchdog.send_alert = one_email
+        try:
+            out = await watchdog.run_daily(pid)
+        finally:
+            watchdog.send_alert = real_send
         alerts = out.get("alerts") or []
         sent = [a for a in alerts if a["status"] == "sent"]
         print("   daily #2:", {k: v for k, v in out.items() if k != "alerts"})
@@ -183,7 +185,8 @@ async def ui_checks(frontend: str, backend: str, asin: str) -> None:
              "history": "/history", "product history": f"/products/{pid}/history"}
 
     async with async_playwright() as pwr:
-        browser = await pwr.chromium.launch(channel="msedge", headless=True)
+        # Edge is not installed on this machine; the installed Google Chrome is used (headless)
+        browser = await pwr.chromium.launch(channel="chrome", headless=True)
 
         async def ctx(width, height, email=EVAL_EMAIL, password=pw, mode="ok"):
             c = await browser.new_context(viewport={"width": width, "height": height})
@@ -239,7 +242,7 @@ async def ui_checks(frontend: str, backend: str, asin: str) -> None:
         for name in ("products", "audits", "live", "results", "real-ai", "fix", "history", "product history"):
             await p.goto(frontend + pages[name])
             await p.wait_for_timeout(2500)
-            al = p.locator("[role=alert]")
+            al = p.locator("main [role=alert]")  # not Next.js's route announcer
             errors[name] = (await al.first.inner_text())[:60] if await al.count() else None
         await c.close()
         rec("Error state: a clear message when the backend is unreachable", all(errors.values()), f"{errors}")
@@ -273,9 +276,12 @@ async def main() -> None:
     ap.add_argument("--backend", default="http://localhost:8000")
     ap.add_argument("--frontend", default="http://localhost:3000")
     ap.add_argument("--only", choices=["api", "ui", "eval"])
+    ap.add_argument("--alert-email", default="", help="recipient for the ONE test alert (ask the user; never invent one)")
     a = ap.parse_args()
     if a.only in (None, "api"):
-        await api_checks(a.backend, a.asin)
+        if not a.alert_email:
+            raise SystemExit("--alert-email is required for the API checks (ask the user for it)")
+        await api_checks(a.backend, a.asin, a.alert_email)
     if a.only in (None, "eval"):
         eval_check()
     if a.only in (None, "ui"):

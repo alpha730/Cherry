@@ -121,8 +121,8 @@ export default function ResultsPage() {
         )}
       </section>
 
-      <section className="mt-8 grid gap-6 lg:grid-cols-2">
-        <div>
+      <section className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="min-w-0">
           <h2 className="mb-3 font-heading text-lg font-semibold">Query by query</h2>
           <ul className="divide-y divide-border rounded-xl border border-border bg-card">
             {r.per_query.map((q) => (
@@ -138,7 +138,7 @@ export default function ResultsPage() {
             ))}
           </ul>
         </div>
-        <div>
+        <div className="min-w-0">
           <h2 className="mb-3 font-heading text-lg font-semibold">Evidence</h2>
           <ul className="space-y-2">
             {(r.verdict?.evidence_table ?? []).map((e) => (

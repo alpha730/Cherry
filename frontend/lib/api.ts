@@ -22,16 +22,23 @@ export async function accessToken(): Promise<string> {
 }
 
 /** Calls the Cherry backend with the user's Supabase access token attached. */
+export const UNREACHABLE = "Can't reach the Cherry server. Check your connection and try again.";
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = await accessToken();
-  const res = await fetch(backendUrl(path), {
-    ...init,
-    headers: {
-      ...(init.body ? { "Content-Type": "application/json" } : {}),
-      ...init.headers,
-      Authorization: `Bearer ${token}`,
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(backendUrl(path), {
+      ...init,
+      headers: {
+        ...(init.body ? { "Content-Type": "application/json" } : {}),
+        ...init.headers,
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  } catch {
+    throw new ApiError(0, UNREACHABLE); // network error: the browser's "Failed to fetch" says nothing useful
+  }
   if (!res.ok) {
     let detail = res.statusText;
     try {

@@ -81,7 +81,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center justify-between border-b border-border bg-card px-4 md:px-8">
+        <header className="flex h-14 items-center justify-between gap-4 border-b border-border bg-card px-4 md:px-8">
           <div className="md:hidden"><Logo /></div>
           <nav className="flex gap-3 text-sm md:hidden">
             {NAV.map(({ href, label }) => (

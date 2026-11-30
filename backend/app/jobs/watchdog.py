@@ -97,7 +97,8 @@ async def _run_daily(tracked_id: str) -> dict:
         async def step(msg, data=None):
             log.info("watchdog %s: %s", aid, msg)
         runner = RealAIRunner(sd=sd, router=get_router(), snap=snap, brand_terms=brand_terms_for(snap),
-                              category_words=category_words(cat), audit_id=aid, user_id=tp["user_id"], step=step)
+                              category_words=category_words(cat), audit_id=aid, user_id=tp["user_id"], step=step,
+                              use_cache=False)
         checks, engines = await runner.run(personas)
         answers = len(checks)
         mentions = sum(c.mentioned for c in checks)

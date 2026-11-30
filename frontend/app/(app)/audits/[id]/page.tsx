@@ -63,6 +63,12 @@ export default function LiveAuditPage() {
         </div>
       </div>
 
+      {s.connection === "reconnecting" && !s.snapshot && (
+        <p role="alert" className="rounded-lg border border-primary/20 bg-accent p-3 text-sm text-accent-foreground">
+          Can&apos;t reach the Cherry server. Retrying automatically…
+        </p>
+      )}
+
       {s.status === "failed" && s.error && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/20 bg-accent p-3 text-sm text-accent-foreground">
           <span className="min-w-0 flex-1">{s.error}{agentsDone > 0 ? ` Partial results from ${agentsDone} of ${total} agents are on the Results tab.` : ""}</span>

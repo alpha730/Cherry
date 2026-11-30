@@ -2,6 +2,10 @@
 
 Schema, contract and architecture changes. Newest first.
 
+## 2026-11-30 — Phase 5 start
+- Landing page v1 saved on branch landing-v1, not merged.
+- Interrupted audits: recovered as failed with partial results; "Run again" reuses personas and the 24 h cache.
+
 ## 2026-11-30 — Verdict: every phrase must be measured
 - **Vague quantities rejected**: a verdict reason containing all / always / every / most / many / never / none / usually / often / several / significantly / much (and similar) is dropped with the reason "vague comparison … instead of a computed count". Amounts must be stated as counts from the evidence ("in 2 of 8 searches"), using the row's own unit words.
 - **Numbers must exist in the CITED rows** (or be an agent count from them / the number of agents) — previously any seller_behind row.

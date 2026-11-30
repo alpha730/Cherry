@@ -86,6 +86,14 @@ All web data comes from **Scrapingdog**:
 
 ---
 
+## AI tools used
+
+- **Landing page template:** adapted from the 21st.dev community template
+  [Botanical 3D Flower Landing Page ("Florilegium")](https://21st.dev/community/templates/botanical-3d-flower-landing-page)
+  by **Kedhareswer Naidu** (MIT License), pulled through the 21st.dev MCP.
+
+---
+
 ## Run it locally
 
 ```bash

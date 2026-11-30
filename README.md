@@ -92,8 +92,10 @@ model in a chain fails only briefly (HTTP 503, a per-minute 429, a timeout), the
 walks the chain again; models that are out for the day are skipped. A call fails only when every model is out for
 the day or the last pass fails. The live audit screen shows each switch and a "quota today" line (requests left per model).
 
-Every route ends with one emergency target, an OpenRouter `:free` model; `providers.py` refuses any OpenRouter model
-that does not end in `:free`. Per-model token buckets enforce each provider's free RPM/TPM/RPD; daily exhaustion is
+Every route ends with two emergency targets, OpenRouter `:free` models (`nvidia/nemotron-3-ultra-550b-a55b:free`, then
+`nvidia/nemotron-3.5-super-vl:free`; OpenRouter listed no Qwen or DeepSeek `:free` model when this was set). They share
+one account-wide free limit of 50 requests a day, which the limiter counts across both. `providers.py` refuses any
+OpenRouter model that does not end in `:free`. Per-model token buckets enforce each provider's free RPM/TPM/RPD; daily exhaustion is
 persisted so a restart does not hammer an exhausted model. `DEV_MODE=true` strips the premium Flash models (tiny daily
 quota) from every route during development. Every model switch is shown in the live trail.
 

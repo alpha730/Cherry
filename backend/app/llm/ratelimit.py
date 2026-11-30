@@ -108,7 +108,7 @@ def _utc_day() -> str:
 
 
 # ---------------------------------------------------------------------- daily-429 parsing
-_DAILY_MARKERS = ("per day", "perday", "requests per day", "tokens per day", "(rpd)", "(tpd)", "daily")
+_DAILY_MARKERS = ("per day", "per-day", "perday", "requests per day", "tokens per day", "(rpd)", "(tpd)", "daily")
 _DURATION = re.compile(r"(?:(\d+(?:\.\d+)?)h)?(?:(\d+(?:\.\d+)?)m(?!s))?(?:(\d+(?:\.\d+)?)s)?$")
 
 
@@ -159,6 +159,11 @@ def daily_exhaustion_until(provider: str, headers: dict[str, str], body: str,
             pass
     if hint is not None:
         return now + timedelta(seconds=hint)
+    if provider == "openrouter" and h.get("x-ratelimit-reset", "").isdigit():
+        # OpenRouter: X-RateLimit-Reset = epoch milliseconds of the free-tier daily reset
+        until = datetime.fromtimestamp(int(h["x-ratelimit-reset"]) / 1000, tz=UTC)
+        if until > now:
+            return until
     tz_name = get_settings().llm_daily_reset_tz.get(provider)
     if tz_name:
         return _next_local_midnight(now, tz_name)
@@ -227,6 +232,12 @@ class LimiterRegistry:
     async def acquire(self, provider: str, model: str, est_tokens: int) -> float:
         if until := self.exhausted_until(provider, model):
             raise DailyLimitReached(f"{provider}:{model} exhausted until {until.isoformat()}")
+        if provider == "openrouter":  # the free daily limit is shared by every :free model on the account
+            from app.core.config import get_settings
+            today = _utc_day()
+            used = sum(lim._day_count for (p, _m), lim in self._limiters.items() if p == "openrouter" and lim._day == today)
+            if used >= get_settings().openrouter_account_rpd:
+                raise DailyLimitReached(f"openrouter: account-wide free limit reached ({used} requests today)")
         return await self.limiter(provider, model).acquire(est_tokens)
 
     def settle(self, provider: str, model: str, est_tokens: int, actual_tokens: int | None) -> None:
@@ -238,6 +249,12 @@ class LimiterRegistry:
         if until is None:
             return False
         self._exhausted[(provider, model)] = until
+        if provider == "openrouter":  # account-wide: every :free model is out until the same time
+            from app.core.config import get_settings
+            for t in get_settings().llm_emergency_targets:
+                p, m = t.split(":", 1)
+                if p == "openrouter":
+                    self._exhausted[(p, m)] = until
         try:
             await self.store.mark(provider, model, until, body)
         except Exception:  # persistence failure must not break the audit; memory flag still holds

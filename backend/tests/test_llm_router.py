@@ -32,7 +32,7 @@ def routes(monkeypatch):
         "premium_job": ["gemini:m-premium", "gemini:m-backup"],
     })
     monkeypatch.setattr(s, "llm_premium_targets", ["gemini:m-premium"])
-    monkeypatch.setattr(s, "llm_emergency_target", "")
+    monkeypatch.setattr(s, "llm_emergency_targets", [])
     monkeypatch.setattr(s, "llm_retry_waits_s", [])  # single pass unless a test asks for retries
     monkeypatch.setattr(s, "groq_limits", {"m-primary": ModelLimits(rpm=100, tpm=100_000, rpd=100)})
     monkeypatch.setattr(s, "gemini_limits", {"m-backup": ModelLimits(rpm=100, tpm=100_000, rpd=100),
@@ -150,8 +150,38 @@ def test_emergency_target_is_last_in_every_route():
     s = config.get_settings()
     for job in s.llm_routes:
         targets = config.route_targets(job)
-        assert targets[-1] == ("openrouter", "nvidia/nemotron-3-ultra-550b-a55b:free")
-        assert sum(p == "openrouter" for p, _ in targets) == 1
+        assert targets[-2:] == [("openrouter", "nvidia/nemotron-3-ultra-550b-a55b:free"),
+                                ("openrouter", "nvidia/nemotron-3.5-super-vl:free")]
+        assert sum(p == "openrouter" for p, _ in targets) == 2
+        assert all(m.endswith(":free") for p, m in targets if p == "openrouter")
+
+
+async def test_openrouter_daily_limit_is_shared_by_all_free_models(monkeypatch):
+    from app.llm.ratelimit import DailyLimitReached, LimiterRegistry, ModelLimits
+    s = config.get_settings()
+    monkeypatch.setattr(s, "openrouter_limits", {"nvidia/a:free": ModelLimits(rpm=100, tpm=None, rpd=50),
+                                                 "nvidia/b:free": ModelLimits(rpm=100, tpm=None, rpd=50)})
+    monkeypatch.setattr(s, "openrouter_account_rpd", 3)
+    reg = LimiterRegistry(InMemoryStore())
+    await reg.acquire("openrouter", "nvidia/a:free", 10)
+    await reg.acquire("openrouter", "nvidia/a:free", 10)
+    await reg.acquire("openrouter", "nvidia/b:free", 10)
+    with pytest.raises(DailyLimitReached):
+        await reg.acquire("openrouter", "nvidia/b:free", 10)  # a different :free model, same account budget
+
+
+async def test_openrouter_daily_429_takes_out_every_free_model(monkeypatch):
+    from app.llm.ratelimit import DailyLimitReached, LimiterRegistry, ModelLimits
+    s = config.get_settings()
+    monkeypatch.setattr(s, "llm_emergency_targets", ["openrouter:nvidia/a:free", "openrouter:nvidia/b:free"])
+    monkeypatch.setattr(s, "openrouter_limits", {"nvidia/a:free": ModelLimits(rpm=100, tpm=None, rpd=50),
+                                                 "nvidia/b:free": ModelLimits(rpm=100, tpm=None, rpd=50)})
+    reg = LimiterRegistry(InMemoryStore())
+    daily = await reg.on_429("openrouter", "nvidia/a:free", {"retry-after": "3600"},
+                             "Rate limit exceeded: 50 requests per day")
+    assert daily
+    with pytest.raises(DailyLimitReached):
+        await reg.acquire("openrouter", "nvidia/b:free", 10)
 
 
 async def test_budget_excludes_limiter_queue_time(routes, monkeypatch):
@@ -196,3 +226,12 @@ async def test_fails_fast_when_every_model_is_out_for_the_day(routes, monkeypatc
     with pytest.raises(LLMAllFailed):
         await asyncio.wait_for(r.run_structured("job", "s", "u", Out), timeout=5)
     assert calls == ["m-primary", "m-backup"]
+
+
+def test_openrouter_free_daily_429_uses_reset_header():
+    from datetime import UTC, datetime
+    from app.llm.ratelimit import daily_exhaustion_until
+    now = datetime(2026, 11, 30, 15, 0, tzinfo=UTC)
+    body = '{"error":{"message":"Rate limit exceeded: free-models-per-day.","code":429}}'
+    until = daily_exhaustion_until("openrouter", {"X-RateLimit-Reset": "1796083200000"}, body, now=now)
+    assert until == datetime(2026, 12, 1, 0, 0, tzinfo=UTC)

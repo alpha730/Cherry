@@ -37,8 +37,12 @@ async def llm_quota(user: CurrentUser = Depends(current_user)) -> QuotaOut:
     for provider, model in targets:
         lim = model_limits(provider, model)
         rpd = lim.rpd if lim else None
-        res = (await db.table("llm_calls").select("id", count="exact").eq("provider", provider).eq("model", model)
-               .gte("created_at", _window_start(provider, now).isoformat()).neq("status", "http_429").limit(1).execute())
+        q = db.table("llm_calls").select("id", count="exact").eq("provider", provider)
+        if provider == "openrouter":  # one free daily budget for the whole account, shared by every :free model
+            rpd = s.openrouter_account_rpd
+        else:
+            q = q.eq("model", model)
+        res = await q.gte("created_at", _window_start(provider, now).isoformat()).neq("status", "http_429").limit(1).execute()
         used = res.count or 0
         until = state.get((provider, model))
         until_dt = datetime.fromisoformat(until) if until else None

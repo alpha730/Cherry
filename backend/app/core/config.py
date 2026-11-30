@@ -113,7 +113,14 @@ class Settings(BaseSettings):
     )
 
     # Emergency-only last fallback appended to EVERY route (free model; hard ':free' guard in providers.py).
-    llm_emergency_target: str = "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free"
+    # Emergency-only OpenRouter :free models, tried in order after every other model in a route. No Qwen or
+    # DeepSeek :free model was listed by OpenRouter on 2026-11-30, so the second one is another NVIDIA model.
+    llm_emergency_targets: list[str] = Field(default_factory=lambda: [
+        "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
+        "openrouter:nvidia/nemotron-3.5-super-vl:free",
+    ])
+    # OpenRouter's free daily request limit is per ACCOUNT, shared by every :free model.
+    openrouter_account_rpd: int = 50
     # When every model in a route fails only briefly (503, per-minute 429, timeout), walk the chain again
     # after these waits. Models out for the day are skipped; waiting is not charged to agent budgets.
     llm_retry_waits_s: list[float] = Field(default_factory=lambda: [15.0, 45.0, 90.0])
@@ -218,8 +225,9 @@ def route_targets(job: str) -> list[tuple[str, str]]:
     if job not in s.llm_routes:
         raise KeyError(f"no LLM route configured for job {job!r}")
     targets = list(s.llm_routes[job])
-    if s.llm_emergency_target and s.llm_emergency_target not in targets:
-        targets.append(s.llm_emergency_target)
+    for t in s.llm_emergency_targets:
+        if t not in targets:
+            targets.append(t)
     if s.dev_mode:
         targets = [t for t in targets if t not in s.llm_premium_targets]
     if not targets:
